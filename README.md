@@ -85,7 +85,10 @@ The dashboard shows only the settings you need. Less common ones are set in
 `config.toml` and keep their values: applications per day (`apply_daily_cap`),
 wait between sends (`apply_delay_seconds`), contact cooldown
 (`apply_contact_cooldown_days`), maximum job age for applying
-(`apply_max_age_days`), the message templates used without AI
+(`apply_max_age_days`), the fit score needed (`apply_min_score`, 80), the
+message language (`message_language`, Chinese), apply-only / never-apply words
+(`apply_keywords` / `apply_exclude_keywords`), paper size (`resume_page_size`),
+the page limit (`resume_max_pages`, 3), the message templates used without AI
 (`apply_template_zh` / `apply_template`), the repost window
 (`repost_window_days`), most jobs per check (`max_messages_per_run`) and
 "only jobs that state a salary" (`require_salary`).
@@ -473,9 +476,10 @@ delivered posting ─▶ names a contact? ─▶ passes apply gates? ─▶ AI f
 2. **AI (recommended).** Set `use_ai = true` and a Gemini or Claude key (see
    above). For each posting the AI scores how well your résumé fits (0–100) and
    writes a short, specific message. It uses only facts from your résumé, in
-   your message language (below). Postings below `apply_min_score` are skipped.
-   Without AI, `apply_keywords` is required and every application uses your
-   fixed template (`apply_template_zh` in Chinese, `apply_template` in English).
+   your message language (below). Only strong matches are applied to: a fit
+   score of at least 80/100 (`apply_min_score`). On the dashboard, auto-apply
+   needs AI. (Without AI, `apply_keywords` in `config.toml` is required and every
+   application uses the fixed template, `apply_template_zh` / `apply_template`.)
 3. **Telegram account** (for Telegram contacts). A bot can't message people who
    never started it, so each user links their own account under **My
    Telegram**. The administrator enters the API ID/hash once. On the server,
@@ -549,10 +553,10 @@ A real bold font is used when your computer has one (e.g. Microsoft YaHei Bold).
 - **Newest job first.** Work experience is sorted by start date (2021.07,
   2021年7月, Jul 2021 and 2021 all work). If a job has no start date, your order
   is kept.
-- **Paper and length.** US Letter by default, as in the sample; or A4, or
-  automatic (Letter for US/Canada jobs, A4 elsewhere). You're warned when a
-  résumé runs past the page limit (2 by default). Both are under **Auto-apply →
-  Your résumé**.
+- **Paper and length.** US Letter, as in the sample. The AI aims for about
+  2–3 pages, keeping the bullets most relevant to the job when a history is
+  long; you're warned when a résumé runs past 3 pages. (`resume_page_size` and
+  `resume_max_pages` in `config.toml` change these.)
 - **Without AI**, the résumé is your profile as you typed it, nicely laid out.
 - **Preview** on the Profile page makes it now (paste a job post to see the
   tailored version). In dry run, every draft also comes with the résumé it
@@ -579,8 +583,7 @@ python3 -m jobradar.cli resume --posting job.txt -o tailored.pdf
 ### Message language: Chinese by default
 
 Applications, replies the AI writes, and the notices in your bot chat are in
-**Chinese (简体中文)** unless you change it (dashboard: **Auto-apply → Message
-language**):
+**Chinese (简体中文)** unless you change it in `config.toml`:
 
 ```toml
 message_language = "zh"     # "zh" (default) | "en" | "auto" = the job post's language
@@ -600,8 +603,9 @@ apply_mode = "dry_run"
 In dry run, everything happens (gates, AI scoring, drafting, the daily cap)
 except contacting anyone. Each draft shows up in your bot chat as
 **📝 演练 — 将会投递（匹配度 82/100）** (English: *📝 DRY RUN — would apply*) with the recipient, the reason, and the
-full text. Run it for a few days and tune `apply_min_score`, `apply_keywords`
-and `apply_exclude_keywords` until you'd be happy to send every draft. Then:
+full text. Run it for a few days; if a draft isn't one you'd send, add the
+role to **Exclude** on the Job search tab (or `apply_exclude_keywords` in
+`config.toml`). Then:
 
 ```toml
 apply_mode = "auto"

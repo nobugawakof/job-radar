@@ -81,6 +81,18 @@ undo it by accident.
   session is not moved (the user links their own again).
 - Applications stays on the admin page (everyone's, for oversight).
 
+## Auto-apply tab: Mode + Telegram access only (owner's request)
+- The Résumés card (paper size, page limit) and the Applications card
+  (message language, fit score slider, apply-only / never-apply words) are
+  gone. Defaults: Letter, Chinese, `apply_min_score` 80 (was 70: "the fit
+  score should be high; that's the point of the AI"), `resume_max_pages` 3
+  (was 2: owner wants about 2-3 pages). The tailoring prompt now asks for
+  about 2-3 pages, dropping the least relevant bullets rather than inventing
+  or merging (content.py keeps any cited subset). Values already in
+  config.toml still apply.
+- Without AI the dashboard can't set `apply_keywords`, so auto-apply needs AI;
+  the mode note says "Needs AI" when a mode is on and AI is off.
+
 ## Every tab: only what's needed (owner's request: "as simple as possible")
 - Owner chose "all tabs". No subtitles, hints, notices or explanatory
   paragraphs; security notes shrink to one line (My Telegram). Overview: tiles,

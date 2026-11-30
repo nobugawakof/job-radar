@@ -89,14 +89,14 @@ applicant_name = ""                      # signs the message
 resume_source    = "generated"           # "generated" | "uploaded"
 resume_font_path = ""                    # font for the generated PDF; empty = find one on this computer
 resume_page_size = "letter"              # "letter" | "a4" | "auto" (Letter for US/Canada jobs, else A4)
-resume_max_pages = 2                     # warn when a résumé runs longer (0 = no limit)
+resume_max_pages = 3                     # résumés aim for 2-3 pages; warn when longer (0 = no limit)
 resume_pdf_path  = "resume.pdf"          # your own PDF ("uploaded", or a fallback)
 resume_text_path = ""                    # optional plain-text résumé for the AI; else it reads the PDF
 
 # Which postings to apply to. With use_ai = true, the AI scores each posting
 # against your résumé and only applies at or above apply_min_score. With AI
 # off, apply_keywords is REQUIRED (nothing is applied to without it).
-apply_min_score        = 70              # 0-100
+apply_min_score        = 80              # 0-100: only strong matches
 apply_keywords         = []              # e.g. ["python", "backend", "后端"]
 apply_exclude_keywords = []              # e.g. ["senior", "lead", "on-site"]
 

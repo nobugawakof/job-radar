@@ -600,6 +600,9 @@ _RESUME_SYSTEM = (
     "- intro: a professional summary of 3-6 sentences without 'I', presenting the candidate for this "
     "kind of role: experience, core strengths and delivered results, built only from the facts.\n"
     "- Bullets: lead with the action and the result, keep the candidate's numbers exactly.\n"
+    "- Length: the finished résumé should fill about 2-3 pages. With a long history, keep the "
+    "bullets most relevant to the posting and leave out the least relevant ones (never invent or "
+    "merge facts to save space).\n"
     "- {language}"
 )
 _RESUME_LANGUAGE = {

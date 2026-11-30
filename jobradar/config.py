@@ -88,7 +88,7 @@ class Config:
     # applied to. Required when AI is off (otherwise nothing is applied to).
     apply_keywords: list[str] = field(default_factory=list)
     apply_exclude_keywords: list[str] = field(default_factory=list)
-    apply_min_score: int = 70                   # AI fit score (0-100) needed to apply
+    apply_min_score: int = 80                   # AI fit score (0-100) needed to apply: only strong matches
     apply_daily_cap: int = 10                   # max applications per rolling 24h
     apply_delay_seconds: list[float] = field(default_factory=lambda: [45.0, 120.0])  # random gap between sends
     apply_contact_cooldown_days: int = 30       # never message the same person twice within this
@@ -97,7 +97,7 @@ class Config:
     resume_source: str = "generated"            # "generated" (from your profile, tailored per job) | "uploaded"
     resume_font_path: str = ""                  # font for the generated PDF; empty = find one on this computer
     resume_page_size: str = "letter"            # "letter" | "a4" | "auto" (Letter for US/Canada jobs, else A4)
-    resume_max_pages: int = 2                   # warn when a résumé runs longer (0 = no limit)
+    resume_max_pages: int = 3                   # résumés aim for 2-3 pages; warn when longer (0 = no limit)
     resume_pdf_path: str = "resume.pdf"         # your own PDF (resume_source = "uploaded", or as a fallback)
     resume_text_path: str = ""                  # optional plain-text résumé for the AI (else the PDF is sent to it)
     # Language of application messages: "zh" (Chinese, default), "en", or

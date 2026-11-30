@@ -550,36 +550,6 @@ input[type=password] { width: 100%; }
         <div class="note" id="mode-note"></div>
       </div>
 
-      <div class="card stack">
-        <h3>Résumés</h3>
-        <div class="grid2">
-          <div class="field"><label for="paper-size">Paper size</label>
-            <select id="paper-size" data-k="resume_page_size">
-              <option value="letter">US Letter (like the sample)</option>
-              <option value="a4">A4</option>
-              <option value="auto">Automatic: Letter for US/Canada jobs, A4 elsewhere</option>
-            </select></div>
-          <div class="field"><label for="max-pages">Page limit</label>
-            <input id="max-pages" type="number" min="0" max="10" data-k="resume_max_pages"></div>
-        </div>
-      </div>
-
-      <div class="card stack">
-        <h3>Applications</h3>
-        <div class="field"><label for="msg-lang">Message language</label>
-          <select id="msg-lang" data-k="message_language" style="max-width:24rem">
-            <option value="zh">中文 Chinese (default)</option>
-            <option value="en">English</option>
-            <option value="auto">Same as the job post (跟随职位语言)</option>
-          </select></div>
-        <div class="field"><label for="minscore">Minimum fit score: <b id="minscore-v"></b> / 100</label>
-          <input id="minscore" type="range" min="0" max="100" step="5" data-k="apply_min_score"></div>
-        <div class="field"><label>Only apply to jobs mentioning</label>
-          <div class="chips" data-k="apply_keywords" data-ph="e.g. python, 后端"></div></div>
-        <div class="field"><label>Never apply to jobs mentioning</label>
-          <div class="chips" data-k="apply_exclude_keywords" data-ph="e.g. senior, lead, on-site"></div></div>
-      </div>
-
       <div class="card stack" id="tg-account">
         <div class="card-head"><h3>Telegram access</h3><span id="tga-status"></span></div>
         <p class="muted small">API ID and hash from <a href="https://my.telegram.org" target="_blank" rel="noopener">my.telegram.org</a>. The login below reads public channels.</p>
@@ -786,7 +756,6 @@ function bindInputs() {
       // a pasted key is saved when you leave the field, never half-typed
       setDirty(k, v, now ? 0 : secret ? 2147483647 : el.type === "range" ? 400 : 900);
       if (k === "ai_provider") renderAI();
-      if (k === "apply_min_score") $("#minscore-v").textContent = v;
     };
     el.addEventListener(ev, () => handler(!typed));
     if (typed) el.addEventListener("change", () => handler(true));      // leaving the field saves at once
@@ -812,7 +781,6 @@ function fillInputs(force) {
     else if (el.type === "radio") el.checked = el.value === v;
     else el.value = v ?? "";
   }
-  $("#minscore-v").textContent = cfg("apply_min_score");
 }
 
 // chip (tag) input for list settings
@@ -984,8 +952,9 @@ const MODE_NOTES = {
 function renderApply() {
   const mode = cfg("apply_mode");
   $$("#mode-seg button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.mode === mode)));
-  $("#mode-note").textContent = MODE_NOTES[mode] || "";
-  $("#mode-note").className = `note ${mode === "auto" ? "warn" : ""}`;
+  const noAi = mode !== "off" && !cfg("use_ai");
+  $("#mode-note").textContent = noAi ? "Needs AI: switch it on in the AI tab." : MODE_NOTES[mode] || "";
+  $("#mode-note").className = `note ${mode === "auto" || noAi ? "warn" : ""}`;
   $("#nav-messages").innerHTML = S.unread_messages ? '<span class="tag info">' + S.unread_messages + "</span>" : "";
   $("#nav-review").innerHTML = S.review.pending ? '<span class="tag warn">' + S.review.pending + "</span>" : "";
   $("#nav-apply").innerHTML = mode === "auto" ? `<span class="tag ok">on</span>` : mode === "dry_run" ? `<span class="tag info">dry run</span>` : "";
