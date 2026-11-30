@@ -1265,16 +1265,9 @@ class Handler(http.server.BaseHTTPRequestHandler):
         q = urllib.parse.parse_qs(url.query)
         given = (q.get("t") or [""])[0]
         if given:
-            # The printed link logs the administrator in, but only on this
-            # computer; anywhere else it's ignored and you log in normally.
-            headers = {"Location": "/"}
-            if self._local() and secrets.compare_digest(given, self.server.token):
-                token = auth.new_token()
-                st = self.server.ctrl.service.state
-                st.session_create(1, auth.token_hash(token), utcnow() + timedelta(seconds=SESSION_SECONDS))
-                headers["Set-Cookie"] = (f"{COOKIE}={token}; Path=/; HttpOnly; SameSite=Strict; "
-                                         f"Max-Age={SESSION_SECONDS}")
-            return self._send(303, b"", "text/plain", headers)    # keeps the secret out of the address bar
+            # Old printed links (…/?t=secret) no longer log anyone in: everyone,
+            # the administrator included, logs in with a name and password.
+            return self._send(303, b"", "text/plain", {"Location": "/"})
         csp = ("default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; "
                "img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'; "
                "frame-ancestors 'none'")
@@ -1357,7 +1350,7 @@ def main(config_path: str, *, host: str | None = None, port: int | None = None,
     ctrl = server.ctrl
     port_ = server.server_address[1]
     shown = "" if port_ == 80 else f":{port_}"
-    url = f"http://127.0.0.1{shown}/?t={server.token}"
+    url = f"http://127.0.0.1{shown}/"
     print("\n  Job Radar dashboard:  " + url, flush=True)
     print("  Keep this window open — closing it stops Job Radar.\n", flush=True)
     if server.ctrl.network.get("wanted_port") == DEFAULT_PORT and port_ != DEFAULT_PORT:
@@ -1375,16 +1368,16 @@ def main(config_path: str, *, host: str | None = None, port: int | None = None,
             print(f"  From another computer {where}:  http://{a['ip']}{shown}/  (log in there)", flush=True)
         print(f"  From the internet: http://<this server's public address>{shown}/ (on a cloud server, also open\n"
               f"  port {port_} in its cloud firewall / security group)", flush=True)
-        admin = server.ctrl.service.state.user_get(1)
-        if admin and not admin.get("password_hash"):
-            print("\n  The administrator (kof311) has no password yet: log in as kof311 from any device,\n"
-                  "  and the password you type (twice) becomes the administrator password.", flush=True)
         print("\n  Anyone who can reach this page can sign up; people log in with their account.\n")
+    admin = server.ctrl.service.state.user_get(1)
+    if admin and not admin.get("password_hash"):
+        print("  The administrator (kof311) has no password yet: log in as kof311 from any device,\n"
+              "  and the password you type (twice) becomes the administrator password.\n", flush=True)
     if not path.exists():
         log.info("no config file yet at %s — it will be created when you save settings", path)
     ctrl.start()
     if open_browser:
-        threading.Timer(0.6, lambda: webbrowser.open(url)).start()
+        threading.Timer(0.6, lambda: webbrowser.open(url + "#signup")).start()   # the sign-up page
     try:
         server.serve_forever(poll_interval=0.5)
     except KeyboardInterrupt:

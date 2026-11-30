@@ -276,7 +276,7 @@ input[type=password] { width: 100%; }
       <div class="field"><label for="auth-user">Username</label><input id="auth-user" type="text" autocomplete="username" required></div>
       <div class="field"><label for="auth-pass">Password</label><input id="auth-pass" type="password" autocomplete="current-password" required></div>
       <div class="field hidden" id="auth-pass2-row"><label for="auth-pass2">Password again</label><input id="auth-pass2" type="password" autocomplete="new-password"></div>
-      <div class="note small hidden" id="auth-claim">First time: the administrator <b>kof311</b> has no password yet. Log in as kof311 with the password you want (type it twice); it becomes the administrator password.</div>
+      <div class="note small hidden" id="auth-claim">Administrator? <b>kof311</b> has no password yet: on <button class="linkbtn" type="button" id="auth-claim-go">Log in</button>, enter kof311 and the password you want (twice); it becomes the administrator password.</div>
       <div class="hint small muted hidden" id="auth-hint">3-32 letters, digits, dot, dash or underscore. Password: at least 8 characters.</div>
       <div class="note bad hidden" id="auth-error"></div>
       <button class="btn primary" type="submit" id="auth-submit">Log in</button>
@@ -1423,12 +1423,13 @@ function setRole() {
 let authMode = "login", adminUnclaimed = false;
 function claimView() {
   const claiming = authMode === "login" && adminUnclaimed && $("#auth-user").value.trim().toLowerCase() === "kof311";
-  $("#auth-claim").classList.toggle("hidden", !(authMode === "login" && adminUnclaimed));
+  $("#auth-claim").classList.toggle("hidden", !adminUnclaimed);
   $("#auth-pass2-row").classList.toggle("hidden", !(authMode === "signup" || claiming));
   $("#auth-pass").autocomplete = authMode === "signup" || claiming ? "new-password" : "current-password";
   return claiming;
 }
 $("#auth-user").addEventListener("input", claimView);
+$("#auth-claim-go").addEventListener("click", () => { showAuth("login"); $("#auth-user").value = "kof311"; claimView(); $("#auth-pass").focus(); });
 function showAuth(mode) {
   ME = null; S = null; setRole();
   if (mode) authMode = mode;
@@ -1660,7 +1661,7 @@ async function start() {
   bindInputs();
   setInterval(() => { if (!document.hidden && ME) refresh(); }, 4000);
   try { const m = await api("GET", "/api/auth/me"); ME = m.user; adminUnclaimed = !!m.admin_unclaimed; } catch { ME = null; }
-  if (!ME) { showAuth("login"); return; }
+  if (!ME) { showAuth(location.hash === "#signup" ? "signup" : "login"); return; }
   await start();
 })();
 </script>

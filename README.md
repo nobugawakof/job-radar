@@ -81,8 +81,8 @@ what happened and why.
 
 Keep the window open: closing it stops Job Radar. The dashboard is on port 80
 and other computers can open it too (see below); everyone logs in with an
-account. On the server itself, the link the program prints logs you in as the
-administrator. Secrets are never shown back in full.
+account; launching Job Radar opens the **Create account** page. Secrets are
+never shown back in full.
 
 ### Open the dashboard from other computers and the internet
 
@@ -130,9 +130,9 @@ Telegram account, job alerts, applications and conversations.
   person to log in as `kof311`, from any computer, chooses it (typed twice).
   The login page says so. Do this right after starting Job Radar, so no one
   else gets there first. After that it's a normal login.
-- On the computer that runs Job Radar, the link it prints also logs you in as
-  kof311. You can change the password under **Account** (top right), or reset
-  it on that computer with `python3 -m jobradar.cli admin-password`.
+- Nothing logs in as kof311 automatically, not even on the server. Change the
+  password under **Account** (top right), or reset it on the server with
+  `python3 -m jobradar.cli admin-password`.
 - The administrator sees and manages everything: the bot, job search, AI keys,
   auto-apply settings, review queue, activity, everyone's applications, and
   the **Users** page.

@@ -58,8 +58,10 @@ match to the owner's Telegram bot chat. Optional extras:
 - **Every dashboard route has a role** in `web/app.py` `ROLES` (public / user
   / admin, default admin). User routes act only on `self.st` / `self.ucfg`
   (the caller's own data and settings). `kof311` can't be registered,
-  restricted or deleted; the printed `?t=` link logs in the admin only from
-  loopback. Schema changes follow
+  restricted or deleted. Nothing logs in as the admin automatically (old
+  `?t=` links just redirect to the login page); launching opens `/#signup`.
+  The data-folder token as a cookie from loopback still counts as the admin,
+  for tests and local tools only. Schema changes follow
   `.claude/skills/schema-migration`.
 - **Never send twice.**
   - Applications are committed the moment they're sent.

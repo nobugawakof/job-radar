@@ -122,15 +122,12 @@ class ServerTests(unittest.TestCase):
         status, body = self.j("GET", "/api/state", cookie=False)
         self.assertEqual((status, body["login"]), (401, True))
 
-    def test_token_link_sets_cookie_and_redirects(self):
-        status, headers, _ = self.call("GET", f"/?t={self.server.token}", cookie=False)
-        self.assertEqual(status, 303)
-        self.assertEqual(headers["Location"], "/")
-        self.assertIn("HttpOnly", headers["Set-Cookie"])
-        self.assertIn("SameSite=Strict", headers["Set-Cookie"])
-        status, headers, _ = self.call("GET", "/?t=wrong", cookie=False)
-        self.assertEqual(status, 303)
-        self.assertNotIn("Set-Cookie", headers)                                   # a wrong link logs nobody in
+    def test_old_secret_link_logs_nobody_in(self):
+        # Launching opens the normal sign-up page; even the printed secret logs no one in
+        for t in (self.server.token, "wrong"):
+            status, headers, _ = self.call("GET", f"/?t={t}", cookie=False)
+            self.assertEqual((status, headers["Location"]), (303, "/"))
+            self.assertNotIn("Set-Cookie", headers)
 
     def test_page_is_served_with_csp(self):
         status, headers, body = self.call("GET", "/")

@@ -98,9 +98,10 @@ request.
 ## Dashboard security
 
 The dashboard is protected in these ways:
-- It listens on localhost only and checks the Host header.
-- The printed link `?t=<token>` sets an HttpOnly cookie (`jobradar_session`).
-  The token lives in `jobradar-web.token`.
+- Everyone logs in with an account (the admin is kof311); the session lives
+  in an HttpOnly cookie (`jobradar_session`), stored only as a hash. It
+  listens on every network on port 80; with `--host 127.0.0.1` it's local-only
+  and also checks the Host header.
 - Requests that change anything need the `X-Requested-With: jobradar` header
   and a matching Origin.
 - A strict CSP applies: no inline handlers and no external scripts.

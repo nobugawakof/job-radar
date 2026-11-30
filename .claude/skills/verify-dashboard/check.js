@@ -11,10 +11,13 @@ const { chromium } = require('playwright');
   const browser = await chromium.launch();
   const errors = [];
   for (const [size, viewport] of [['desktop', { width: 1280, height: 860 }], ['phone', { width: 390, height: 844 }]]) {
-    const page = await (await browser.newContext({ viewport })).newPage();
+    const ctx = await browser.newContext({ viewport });
+    // log in as the administrator: on this computer the data folder's secret works as a session cookie
+    await ctx.addCookies([{ name: 'jobradar_session', value: tok, url: 'http://127.0.0.1:' + port }]);
+    const page = await ctx.newPage();
     page.on('pageerror', (e) => errors.push(size + ': ' + e.message));
     page.on('console', (m) => { if (m.type() === 'error') errors.push(size + ' console: ' + m.text()); });
-    await page.goto('http://127.0.0.1:' + port + '/?t=' + tok);
+    await page.goto('http://127.0.0.1:' + port + '/');
     await page.waitForFunction(() => document.querySelector('#status-text').textContent !== 'Loading…');
     const tabs = await page.$$eval('nav button[data-tab]', (b) => b.map((x) => x.dataset.tab));
     for (const tab of tabs) {

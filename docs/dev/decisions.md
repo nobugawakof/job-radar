@@ -10,7 +10,7 @@ undo it by accident.
 - `kof311` is the administrator: created by the migration as user 1 (owner
   of all existing data) with no password. It's reserved at sign-up, so open
   sign-up can't steal it. Its password is set from this computer (Account
-  dialog after the printed link, or `jobradar admin-password`).
+  by the first kof311 login, or `jobradar admin-password` on the server).
 - Owner runs Job Radar on a machine whose screen they can't see, so the
   first admin password is claimed remotely: while kof311 has no password, a
   login as kof311 with a new password typed twice sets it (owner accepted the
@@ -27,9 +27,11 @@ undo it by accident.
   another port; a busy port falls back to the next free one and the card says
   so. Port 80 isn't a shortcut: IIS holds it, and Windows' IIS rule only
   covers IIS itself.
-- The printed `?t=` link still logs in the admin, but only from loopback; on
-  any other address it's ignored. The token cookie from loopback also counts
-  as the admin (keeps local tools and tests working).
+- No automatic admin login (owner's request): launching opens the sign-up
+  page (`/#signup`), and `?t=` links only redirect to the login page. The
+  admin is kof311 with a password like everyone else. The data-folder token
+  as a cookie from loopback still counts as the admin, for tests and the
+  verify-dashboard script; no browser gets that cookie from the app.
 - Per-user rows: user_id on applications, apply_queue, contacts,
   apply_paused, conversations, profile (tables rebuilt; SQLite can't change a
   primary key). Shared: jobs, sent, signatures, sources, runs, review queue.
