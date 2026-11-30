@@ -307,8 +307,7 @@ input[type=password] { width: 100%; }
     <button data-tab="mytg" data-user-only>My Telegram</button>
     <button data-tab="telegram" data-admin>Scrape bot settings <span class="badge" id="nav-tg"></span></button>
     <button data-tab="search" data-admin>Job search</button>
-    <button data-tab="ai" data-admin>AI</button>
-    <button data-tab="apply" data-admin>Auto-apply <span class="badge" id="nav-apply"></span></button>
+    <button data-tab="ai" data-admin>AI <span class="badge" id="nav-apply"></span></button>
     <button data-tab="messages" data-user-only>Messages <span class="badge" id="nav-messages"></span></button>
     <button data-tab="review" data-admin>Review <span class="badge" id="nav-review"></span></button>
     <button data-tab="history">Applications</button>
@@ -540,21 +539,16 @@ input[type=password] { width: 100%; }
         <div class="field"><label for="ai-model">Model <span class="muted small">(optional)</span></label><input id="ai-model" type="text" data-k="ai_model" spellcheck="false"></div>
         <div class="row"><button class="btn" id="ai-test" type="button">Test AI</button><span id="ai-result"></span></div>
       </div>
-    </section>
-
-    <!-- ============================================================ AUTO-APPLY -->
-    <section class="view hidden" data-view="apply">
-      <div class="view-head"><h2>Auto-apply</h2></div>
 
       <div class="card stack">
-        <h3>Mode</h3>
+        <h3>Auto-apply</h3>
         <div class="seg" role="group" aria-label="Auto-apply mode" id="mode-seg">
           <button type="button" data-mode="off">Off</button><button type="button" data-mode="dry_run">Dry run</button><button type="button" data-mode="auto">Auto</button>
         </div>
         <div class="note" id="mode-note"></div>
       </div>
-
     </section>
+
 
     <!-- ============================================================ MESSAGES -->
     <section class="view hidden" data-view="messages">
@@ -934,7 +928,7 @@ function renderApply() {
   const mode = cfg("apply_mode");
   $$("#mode-seg button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.mode === mode)));
   const noAi = mode !== "off" && !cfg("use_ai");
-  $("#mode-note").textContent = noAi ? "Needs AI: switch it on in the AI tab." : MODE_NOTES[mode] || "";
+  $("#mode-note").textContent = noAi ? "Needs AI: switch on Use AI above." : MODE_NOTES[mode] || "";
   $("#mode-note").className = `note ${mode === "auto" || noAi ? "warn" : ""}`;
   $("#nav-messages").innerHTML = S.unread_messages ? '<span class="tag info">' + S.unread_messages + "</span>" : "";
   $("#nav-review").innerHTML = S.review.pending ? '<span class="tag warn">' + S.review.pending + "</span>" : "";
@@ -962,7 +956,7 @@ async function loadMessages(data) {
     const d = data || await api("GET", "/api/messages");
     convs = d.conversations; msgLoggedIn = d.telegram_logged_in;
     $("#msg-hint").innerHTML = msgLoggedIn ? "" :
-      '<div class="note warn">Log in your Telegram account (Auto-apply tab) so Job Radar can read replies and you can answer from here.</div>';
+      '<div class="note warn">Link your Telegram account (My Telegram tab) to see replies from recruiters here.</div>';
     $("#msg-list").innerHTML = convs.length ? convs.map((c) =>
       '<button class="conv" type="button" data-conv="' + c.id + '" aria-current="' + (openConv === c.id) + '">' +
         '<span class="avatar">' + initial(convName(c)) + "</span>" +
@@ -1077,7 +1071,7 @@ function pfFill() {
 }
 function pfMarkDirty(v) { pfDirty = v; $("#pf-dirty").textContent = v ? "Unsaved changes" : ""; }
 function pfStatus(complete) {
-  $("#pf-status").innerHTML = complete ? `<div class="note ok">✓ Your profile is complete. ${S && S.apply.resume_source === "uploaded" ? "Auto-apply is set to send your uploaded PDF instead; change that under Auto-apply → Your résumé." : "Applications get a résumé made from it."}</div>`
+  $("#pf-status").innerHTML = complete ? `<div class="note ok">✓ Your profile is complete.</div>`
     : `<div class="note warn">Fill in your name, job title and at least one school, then save, so Job Radar can make your résumé.</div>`;
   $("#nav-profile").textContent = complete ? "" : "!";
 }

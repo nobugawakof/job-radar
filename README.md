@@ -76,9 +76,9 @@ Your browser opens the dashboard. Set it up in three steps:
 3. **Switch on automatic checks** at the bottom of **Scrape bot settings**
    (and choose how often: every 1–24 hours).
 
-Optional tabs: **AI** (paste a free Gemini key, then click **Test**) and
-**Auto-apply** (the mode). **Applications** and **Activity** show what happened
-and why.
+Optional: the **AI** tab (paste a free Gemini key, then click **Test**), which
+also holds the **Auto-apply** switch (Off / Dry run / Auto; it needs AI).
+**Applications** and **Activity** show what happened and why.
 
 The dashboard shows only the settings you need. Less common ones are set in
 `config.toml` and keep their values: applications per day (`apply_daily_cap`),

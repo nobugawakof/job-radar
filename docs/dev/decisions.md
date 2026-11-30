@@ -81,6 +81,12 @@ undo it by accident.
   session is not moved (the user links their own again).
 - Applications stays on the admin page (everyone's, for oversight).
 
+## No Auto-apply tab: its Off / Dry run / Auto switch is on the AI tab (owner's request)
+- After the Telegram card left, the tab held only the mode, and auto-apply
+  needs AI anyway, so the "Auto-apply" card sits under the AI settings. The
+  AI nav item carries the on / dry run badge (`#nav-apply`). A stale
+  `jr-tab = "apply"` in sessionStorage falls back to the first visible tab.
+
 ## Telegram is a user thing, not the admin's (owner's request)
 - The admin page's "Telegram access" card (API ID/hash + the admin's own
   login, used only to read channels) is gone, and so is the backup's "include

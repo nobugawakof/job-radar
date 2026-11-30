@@ -177,4 +177,7 @@ dashboard tests, start `web.make_server(cfg, port=0)` and send the cookie and th
     Overview tab too wide on phones.
 - The owner wants the page minimal: a label and the control, no hint lines or
   explanatory paragraphs (decisions.md, "Every tab: only what's needed").
+- Much of the page's JS builds HTML in single-quoted strings: an apostrophe in
+  new text ("recruiters' replies") breaks the whole script and the page never
+  loads. Reword, or use a template literal, and always run the browser check.
 - Edit scripts that replace exact strings should `assert s.count(old) == 1` first.
