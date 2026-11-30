@@ -81,6 +81,19 @@ undo it by accident.
   session is not moved (the user links their own again).
 - Applications stays on the admin page (everyone's, for oversight).
 
+## Fit bar 90, judged before tailoring (owner's request)
+- The owner worried the AI would tailor the résumé until it scored 80+, so
+  every recommended job would be applied to. It doesn't: `Applier.run` calls
+  the drafter first (`ai.draft_application` with `profile.facts_text`, the
+  profile as entered) and only builds the tailored résumé
+  (`_resume_for`) after the score passes. The tailored résumé is never
+  scored. `tests/test_fit_bar.py` pins this.
+- Bar raised to 90 (`MIN_FIT_SCORE`): the default, and `load()` raises any
+  lower `apply_min_score` to 90; the dashboard can't save it (`FIXED`). The
+  rubric in `_DRAFT_SYSTEM` now says the résumé is untailored, gives bands
+  (<50 / 50-89 / 90+ only when every main requirement is shown) and that most
+  postings score below 90.
+
 ## Auto-apply tab: Mode + Telegram access only (owner's request)
 - The Résumés card (paper size, page limit) and the Applications card
   (message language, fit score slider, apply-only / never-apply words) are

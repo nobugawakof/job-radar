@@ -16,6 +16,10 @@ from pathlib import Path
 from typing import Any
 
 
+# Applications go only to near-perfect matches (owner's request): a lower
+# apply_min_score in config.toml is raised to this.
+MIN_FIT_SCORE = 90
+
 # The owner's hiring area (owner's request): Greater China = mainland China,
 # Hong Kong, Macau and Taiwan; Southeast Asia = the ASEAN countries.
 DEFAULT_REGIONS = ("Greater China", "Southeast Asia")
@@ -88,7 +92,7 @@ class Config:
     # applied to. Required when AI is off (otherwise nothing is applied to).
     apply_keywords: list[str] = field(default_factory=list)
     apply_exclude_keywords: list[str] = field(default_factory=list)
-    apply_min_score: int = 80                   # AI fit score (0-100) needed to apply: only strong matches
+    apply_min_score: int = 90                   # AI fit score (0-100) needed to apply; never below MIN_FIT_SCORE
     apply_daily_cap: int = 10                   # max applications per rolling 24h
     apply_delay_seconds: list[float] = field(default_factory=lambda: [45.0, 120.0])  # random gap between sends
     apply_contact_cooldown_days: int = 30       # never message the same person twice within this
@@ -185,6 +189,8 @@ def load(path: str | os.PathLike[str] | None = None) -> Config:
     if "min_salary_usd_month" not in data and isinstance(data.get("min_salary_usd"), (int, float)) \
             and data["min_salary_usd"] > 0:
         kwargs["min_salary_usd_month"] = int(round(data["min_salary_usd"] / 12))
+    if isinstance(kwargs.get("apply_min_score"), (int, float)):
+        kwargs["apply_min_score"] = max(int(kwargs["apply_min_score"]), MIN_FIT_SCORE)
     # Only remote jobs are wanted (owner's request): an old `remote_only = false`
     # saved by the dashboard's former switch is ignored.
     kwargs.pop("remote_only", None)

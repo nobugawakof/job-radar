@@ -22,7 +22,8 @@ come from the audit the owner works through one item at a time; keep them.
   (the on-page addresses/QR card was removed at the owner's request).
 - Bot tab renamed "Scrape bot settings"; automatic checks moved there from Overview.
 - Backup & restore moved from Overview to its own Backup tab (admin only).
-- Remote jobs only, always (the switch is gone). Every tab cut to its inputs and results. Auto-apply tab: Mode + Telegram access (fit 80, 2-3 pages, Letter, Chinese fixed).
+- Remote jobs only, always (the switch is gone). Every tab cut to its inputs and results. Auto-apply tab: Mode + Telegram access (2-3 pages, Letter, Chinese fixed). Fit bar 90+, scored on the
+  untailored profile before any résumé is made.
 - Hiring area fixed to Greater China + Southeast Asia (Chinese posts kept, unclear English posts to
   Review); Regions and the unknown-location choice removed from the dashboard.
 - Settings save themselves (no "unsaved changes" bar); the Profile form keeps its Save button.

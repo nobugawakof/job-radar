@@ -95,7 +95,8 @@ def mask(value: str) -> str:
 
 # --------------------------------------------------------------- validation
 # Settings the owner fixed; the dashboard can't change them.
-FIXED = {"remote_only": "Only remote jobs are searched; that can't be changed."}
+FIXED = {"remote_only": "Only remote jobs are searched; that can't be changed.",
+         "apply_min_score": "The fit score needed is fixed at 90 or more."}
 
 
 def coerce(key: str, value: Any) -> Any:

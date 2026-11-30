@@ -96,7 +96,7 @@ resume_text_path = ""                    # optional plain-text résumé for the 
 # Which postings to apply to. With use_ai = true, the AI scores each posting
 # against your résumé and only applies at or above apply_min_score. With AI
 # off, apply_keywords is REQUIRED (nothing is applied to without it).
-apply_min_score        = 80              # 0-100: only strong matches
+apply_min_score        = 90              # 0-100; 90 is the minimum (lower values are raised to 90)
 apply_keywords         = []              # e.g. ["python", "backend", "后端"]
 apply_exclude_keywords = []              # e.g. ["senior", "lead", "on-site"]
 

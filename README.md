@@ -85,7 +85,7 @@ The dashboard shows only the settings you need. Less common ones are set in
 `config.toml` and keep their values: applications per day (`apply_daily_cap`),
 wait between sends (`apply_delay_seconds`), contact cooldown
 (`apply_contact_cooldown_days`), maximum job age for applying
-(`apply_max_age_days`), the fit score needed (`apply_min_score`, 80), the
+(`apply_max_age_days`), the fit score needed (`apply_min_score`, 90 at least), the
 message language (`message_language`, Chinese), apply-only / never-apply words
 (`apply_keywords` / `apply_exclude_keywords`), paper size (`resume_page_size`),
 the page limit (`resume_max_pages`, 3), the message templates used without AI
@@ -476,8 +476,13 @@ delivered posting ─▶ names a contact? ─▶ passes apply gates? ─▶ AI f
 2. **AI (recommended).** Set `use_ai = true` and a Gemini or Claude key (see
    above). For each posting the AI scores how well your résumé fits (0–100) and
    writes a short, specific message. It uses only facts from your résumé, in
-   your message language (below). Only strong matches are applied to: a fit
-   score of at least 80/100 (`apply_min_score`). On the dashboard, auto-apply
+   your message language (below). Only near-perfect matches are applied to: a
+   fit score of at least **90/100** (`apply_min_score`; a lower value is raised
+   to 90). The score is judged from the profile exactly as the user entered it,
+   **before** any résumé is made, so tailoring can't raise it: a job that
+   scores below 90 gets no résumé and no application, and most jobs you're
+   sent will not be applied to. Only jobs that pass get a résumé tailored to
+   them. On the dashboard, auto-apply
    needs AI. (Without AI, `apply_keywords` in `config.toml` is required and every
    application uses the fixed template, `apply_template_zh` / `apply_template`.)
 3. **Telegram account** (for Telegram contacts). A bot can't message people who
