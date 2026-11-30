@@ -143,7 +143,8 @@ class Pipeline:
                             regions=self.config.regions, min_salary_usd_month=self.config.min_salary_usd_month,
                             require_salary=self.config.require_salary,
                             exclude_keywords=self.config.exclude_keywords,
-                            unknown_location=self.config.unknown_location)
+                            unknown_location=self.config.unknown_location,
+                            chinese_local=self.config.chinese_posts_local)
         max_age = self.config.max_posting_age_days
         age_cutoff = now - timedelta(days=max_age) if max_age and max_age > 0 else None
         for sdef, item in raw_items:
@@ -553,8 +554,8 @@ class Pipeline:
         if c.remote_only:
             lines.append("Remote jobs only (not on-site, not hybrid).")
         if c.regions:
-            lines.append("They live in / can work from: " + ", ".join(c.regions)
-                         + " (worldwide remote is fine).")
+            lines.append("They can only work in: " + ", ".join(c.regions)
+                         + " (worldwide remote is fine; posts written in Chinese are assumed to be there).")
         if c.min_salary_usd_month:
             lines.append(f"Minimum pay: about {c.min_salary_usd_month} US dollars a month "
                          "(only judge this when the post states pay).")

@@ -697,9 +697,24 @@ these stages, in order; a posting must pass all the ones you've configured:
    keyword must match. An empty `keywords` list means "send everything".
 2. **Remote** — with `remote_only = true`, on-site/hybrid roles are dropped;
    explicit-remote and unknown-arrangement roles pass.
-3. **Region** — set `regions` to the countries, cities or groupings you can
-   work from (e.g. `["Malaysia", "APAC"]`, `["Germany"]`, `["中国"]`). A job
-   passes if it hires **worldwide** or its hiring area **overlaps** yours.
+3. **Region** — the hiring area is fixed to **Greater China** (mainland,
+   Hong Kong, Macau, Taiwan) and **Southeast Asia**, plus remote-worldwide
+   jobs; the dashboard has no region setting. The rule:
+   - **Posts written in Chinese** are kept: they almost always hire in that
+     area. One that clearly names somewhere else (工作地点：美国…) goes to
+     **Review**.
+   - **English posts** are kept only when they name a place in the area or
+     say worldwide. One that doesn't say goes to **Review**; one clearly
+     elsewhere ("US only", "Berlin") is dropped.
+
+   You decide on everything in Review (dashboard tab or the bot's ✅/❌
+   buttons) before it's sent. To use another area, set `regions` in
+   `config.toml` (an empty list means the default area) and
+   `chinese_posts_local = false` to judge Chinese posts like English ones.
+
+   How places are matched: `regions` holds countries, cities or groupings (e.g.
+   `["Malaysia", "APAC"]`, `["Germany"]`, `["中国"]`). A job passes if it hires
+   **worldwide** or its hiring area **overlaps** yours.
    Places are compared as sets of countries, so `Germany` matches "EU only",
    "Europe", "EMEA" and "Berlin". Likewise `Malaysia` matches "APAC",
    "Southeast Asia" and "Kuala Lumpur", and `中国` matches 国内, 北京 and
@@ -708,8 +723,7 @@ these stages, in order; a posting must pass all the ones you've configured:
    EEA, Europe, EMEA, DACH, Nordics, CEE, APAC, Asia, Southeast Asia, Greater
    China, ANZ, North America, LATAM, Americas…) lives in `jobradar/places.py`.
    Anything it doesn't know, like "Bay Area North", is matched as plain text.
-   A city you type also matches jobs open to its whole country. Leave
-   `regions = []` to skip this stage.
+   A city you type also matches jobs open to its whole country.
    **Jobs that don't say where they hire** are never silently dropped. By
    default (`unknown_location = "review"`) Job Radar asks you. Once per check,
    one Telegram message lists them with a ✅ / ❌ button pair each: ✅ sends you

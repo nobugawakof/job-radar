@@ -137,7 +137,7 @@ class PipelineRepostTests(unittest.TestCase):
         patcher = mock.patch.dict(REGISTRY, {"rss": _Collector})
         patcher.start()
         self.addCleanup(patcher.stop)
-        self.cfg = Config(keywords=[], remote_only=False, telegram_chat_id="1",
+        self.cfg = Config(keywords=[], remote_only=False, regions=[], telegram_chat_id="1",
                           message_interval_seconds=0)
 
     def run_pipeline(self, items, *, window=60):

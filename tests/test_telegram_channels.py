@@ -145,7 +145,7 @@ class PipelineTests(unittest.TestCase):
             fake = FakeTelegram([post(1, 77, "We're hiring a remote backend engineer. Python. DM @hr_anna")])
             t = T()
             with fake.patch():
-                s = Pipeline(Config(keywords=[], telegram_chat_id="1", message_interval_seconds=0), state,
+                s = Pipeline(Config(keywords=[], regions=[], telegram_chat_id="1", message_interval_seconds=0), state,
                              [{"name": "tg-remote_jobs", "type": "telegram", "channel": "remote_jobs"}],
                              transport=t, inbox=inbox).run()
         self.assertEqual(s.delivered, 1)

@@ -16,6 +16,11 @@ from pathlib import Path
 from typing import Any
 
 
+# The owner's hiring area (owner's request): Greater China = mainland China,
+# Hong Kong, Macau and Taiwan; Southeast Asia = the ASEAN countries.
+DEFAULT_REGIONS = ("Greater China", "Southeast Asia")
+
+
 @dataclass(frozen=True)
 class Config:
     # Sites to search, as simple URL lists (en = English, cn = Chinese). Both are
@@ -36,10 +41,14 @@ class Config:
     # postings with no stated salary at all. 0 / false = off.
     min_salary_usd_month: int = 0
     require_salary: bool = False
-    # Regions of interest (countries/cities/blocs, as you'd type them). Empty
-    # means no region filter. A posting passes if it's remote-worldwide OR its
-    # location names one of these, e.g. ["Hong Kong", "Malaysia", "Worldwide"].
-    regions: list[str] = field(default_factory=list)
+    # Where you can work (countries/cities/blocs, as you'd type them). A posting
+    # passes if it's remote-worldwide OR its location overlaps one of these.
+    # Not on the dashboard: the owner's area is fixed to Greater China and
+    # Southeast Asia (an empty list in config.toml also means that).
+    regions: list[str] = field(default_factory=lambda: list(DEFAULT_REGIONS))
+    # Posts written in Chinese are taken to hire in that area unless they say
+    # otherwise; one that clearly names somewhere else goes to Review.
+    chinese_posts_local: bool = True
     # With regions set, jobs that don't say where they hire (SRS FR-20/21):
     # "review" = ask you first (Telegram buttons / dashboard), "send" = send
     # them marked "location not stated", "drop" = drop them.
@@ -176,6 +185,10 @@ def load(path: str | os.PathLike[str] | None = None) -> Config:
     if "min_salary_usd_month" not in data and isinstance(data.get("min_salary_usd"), (int, float)) \
             and data["min_salary_usd"] > 0:
         kwargs["min_salary_usd_month"] = int(round(data["min_salary_usd"] / 12))
+    # The dashboard no longer edits regions; an empty list saved by an older
+    # version means "no preference", which is now the fixed default area.
+    if "regions" in kwargs and not kwargs["regions"]:
+        kwargs.pop("regions")
     cfg = Config(**kwargs)
 
     # Secrets from the environment win and are never persisted here.

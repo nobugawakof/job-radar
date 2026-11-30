@@ -76,7 +76,7 @@ class QueueTests(ReviewTestCase):
         prompts = [m for m in self.t.sent if m[1]]
         self.assertEqual(len(prompts), 1)                            # one batched message (FR-26)
         text, markup = prompts[0]
-        self.assertIn("2 jobs don't say where they hire", text)
+        self.assertIn("2 jobs need your check", text)
         self.assertEqual(len(markup["inline_keyboard"]), 2)
         s2 = svc.run()
         self.assertEqual((s2.delivered, s2.queued_review), (0, 0))   # not queued or asked again

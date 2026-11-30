@@ -81,6 +81,25 @@ undo it by accident.
   session is not moved (the user links their own again).
 - Applications stays on the admin page (everyone's, for oversight).
 
+## Fixed hiring area: Greater China + Southeast Asia (owner's request)
+- The owner removed Regions and "Jobs that don't say where they hire" from the
+  dashboard and gave a rule: Chinese posts are local (China / SEA); English
+  posts only when they name China, SEA or worldwide; unclear → Review, where
+  the owner decides before anything is sent.
+- Implemented as defaults, not a new code path: `Config.regions` defaults to
+  `DEFAULT_REGIONS` ("Greater China", "Southeast Asia"), `unknown_location`
+  stays "review", and `chinese_posts_local = True` makes `region_stage` pass
+  Chinese posts that name no place or a place in the area, and send ones that
+  name somewhere else to Review ("unknown"). `filters.is_chinese`: at least 10
+  Han characters and at least as many as Latin words in the first 2,000
+  characters, so an English post naming 字节跳动 stays English.
+- An empty `regions = []` in config.toml (saved by older dashboards) loads as
+  the default area. A `Config()` built in code with `regions=[]` still means
+  "no region filter": older pipeline tests pin that, since they test other
+  things with English posts that name no place.
+- Review messages (bot and tab) now say the job needs a check because it's
+  unclear whether it hires in the area.
+
 ## Settings save themselves (owner's request)
 - No "unsaved changes" bar. `setDirty(k, v, delay)` queues a key and
   `flushSettings()` posts the queued keys to `/api/config` (one save at a

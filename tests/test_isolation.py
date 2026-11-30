@@ -69,7 +69,7 @@ class PipelineIsolationTests(unittest.TestCase):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.state = State(Path(tmp.name) / "jobradar.db")
-        self.cfg = Config(keywords=[], remote_only=False, telegram_chat_id="1", message_interval_seconds=0)
+        self.cfg = Config(keywords=[], remote_only=False, regions=[], telegram_chat_id="1", message_interval_seconds=0)
 
     def run_with(self, registry, sources):
         with mock.patch.dict(REGISTRY, registry):

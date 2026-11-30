@@ -563,15 +563,8 @@ input[type=password] { width: 100%; }
           <textarea id="ai-match" rows="3" data-k="ai_match_description" placeholder="e.g. Backend or full-stack developer (Python, Go, Node.js), remote. No sales, marketing, recruiting or support roles."></textarea>
           <span class="hint" id="ai-match-hint">With AI on, every job is checked against this and the filters on this page just before it's sent, and dropped when it doesn't really match (for example a keyword only mentioned in passing).</span></div>
         <label class="switch"><input type="checkbox" data-k="remote_only"><span><b>Remote jobs only</b><span class="muted small">On-site and hybrid roles are dropped. Jobs that don't say are kept.</span></span></label>
-        <div class="field"><label>Regions</label>
-          <div class="chips" data-k="regions" data-ph="e.g. Malaysia, Hong Kong, Worldwide"></div>
-          <span class="hint">Countries, cities or groupings like EU, APAC, Southeast Asia, 国内. A job passes if it hires worldwide or overlaps these, so Germany also matches “EU only”. Leave empty for anywhere.</span></div>
-        <div class="field"><label for="unknown-loc">Jobs that don't say where they hire</label>
-          <select id="unknown-loc" data-k="unknown_location" style="max-width:26rem">
-            <option value="review">Ask me first (Telegram buttons, Review tab)</option>
-            <option value="send">Send them, marked “Location not stated”</option>
-            <option value="drop">Drop them</option>
-          </select><span class="hint">Only matters when you've set regions.</span></div>
+        <div class="note small" id="area-note"><b>Where the job is:</b> Greater China (mainland, Hong Kong, Macau, Taiwan), Southeast Asia, or remote worldwide.
+          Posts written in Chinese are kept. English posts are kept only when they say one of these places or worldwide; when they don't say, they wait in the <b>Review</b> tab for your decision, and ones clearly elsewhere are dropped.</div>
       </div>
 
       <div class="card">
@@ -1264,11 +1257,13 @@ async function loadReview(data) {
     const mode = S.review.mode;
     let modeNote = "";
     if (!S.review.regions_set) {
-      modeNote = '<div class="note">You haven\'t set any regions, so every job is sent and nothing needs review. Set regions in <button class="linkbtn" data-go="search">Job search</button>.</div>';
+      modeNote = '<div class="note">No hiring area is set in config.toml (regions), so every job is sent and nothing needs review.</div>';
     } else if (mode !== "review") {
       const what = mode === "send" ? "sent marked “Location not stated”" : "dropped";
       modeNote = '<div class="note">New jobs that don\'t say where they hire are currently <b>' + what +
-        '</b>. Choose “Ask me first” in <button class="linkbtn" data-go="search">Job search</button> to review them here.</div>';
+        '</b> (unknown_location in config.toml).</div>';
+    } else {
+      modeNote = '<div class="note small">English posts that don\'t say whether they hire in Greater China, Southeast Asia or worldwide, and Chinese posts that name somewhere else, wait here. ✅ sends the job to the bot chat; ❌ skips it.</div>';
     }
     $("#review-mode").innerHTML = modeNote;
     $("#review-suggestions").innerHTML = d.suggestions.map((s) => '<div class="note warn">' + esc(s.text) + "</div>").join("");
