@@ -81,6 +81,19 @@ undo it by accident.
   session is not moved (the user links their own again).
 - Applications stays on the admin page (everyone's, for oversight).
 
+## Settings save themselves (owner's request)
+- No "unsaved changes" bar. `setDirty(k, v, delay)` queues a key and
+  `flushSettings()` posts the queued keys to `/api/config` (one save at a
+  time; edits made meanwhile go in the next one). Clicks, switches, selects,
+  chips and the source list: delay 0. Typed text: 900 ms after the last
+  keystroke, and at once on `change` (leaving the field). Secret fields
+  (`data-secret`) only save on `change`, so a half-pasted key is never stored.
+- A refused value stays in `dirty` (shown, not retried) with a "Not saved"
+  note and a toast; the next edit retries. After a save, `render()` (not
+  forced) so the field being typed in isn't overwritten.
+- The Profile form keeps its Save button: `resume.profile.validate` refuses an
+  incomplete profile, so autosave would fail while it's being filled in.
+
 ## "Where to search": one list of links (owner's request)
 - The two checkbox grids (Global / Chinese) plus a hidden "Other sites" box
   were hard to read. Now one list: paste links (one per line), each row shows

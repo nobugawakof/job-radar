@@ -22,6 +22,7 @@ come from the audit the owner works through one item at a time; keep them.
   (the on-page addresses/QR card was removed at the owner's request).
 - Bot tab renamed "Scrape bot settings"; automatic checks moved there from Overview.
 - Backup & restore moved from Overview to its own Backup tab (admin only).
+- Settings save themselves (no "unsaved changes" bar); the Profile form keeps its Save button.
 - Job search "Where to search": paste links (Telegram channels, job pages, feeds), each described with
   its status; replaces the site checkboxes.
 - AI final check: with AI on, each job about to be sent must match the search (and the optional

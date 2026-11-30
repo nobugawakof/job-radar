@@ -100,7 +100,7 @@ def coerce(key: str, value: Any) -> Any:
     if key not in _FIELDS:
         raise ConfigError(f"unknown setting {key!r}")
     kind = str(_FIELDS[key].type).replace(" ", "")
-    label = key.replace("_", " ")
+    label = _LABELS.get(key) or key.replace("_", " ").capitalize()
     if value is None or (isinstance(value, str) and not value.strip() and "None" in kind):
         return None
     try:
@@ -146,6 +146,16 @@ def coerce(key: str, value: Any) -> Any:
     except (TypeError, ValueError) as e:
         raise ConfigError(f"{label}: invalid value {value!r}") from e
     raise ConfigError(f"{label} can't be edited here")
+
+
+# Names as the dashboard shows them, for error messages (others: the key in words).
+_LABELS = {
+    "min_salary_usd_month": "Minimum salary (USD per month)", "max_posting_age_days": "Ignore jobs older than",
+    "repost_window_days": "Treat reposts as duplicates for", "max_messages_per_run": "Most jobs sent per check",
+    "apply_daily_cap": "Applications per day", "apply_contact_cooldown_days": "Never message the same person again for",
+    "apply_max_age_days": "Don't apply to jobs older than", "apply_min_score": "Minimum fit score",
+    "resume_max_pages": "Page limit", "run_interval_hours": "Check every", "review_expiry_days": "Review expiry",
+}
 
 
 def apply_changes(raw: dict[str, Any], changes: dict[str, Any]) -> dict[str, Any]:

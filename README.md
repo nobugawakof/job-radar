@@ -81,6 +81,12 @@ Optional tabs: **AI** (paste a free Gemini key, then click **Test**) and
 Telegram API ID/hash users need to link their accounts). **Applications** and
 **Activity** show what happened and why.
 
+Settings save themselves: a click, switch, dropdown or list change is saved at
+once, and typed text as soon as you pause or leave the field (a small "Saved"
+note shows it). API keys and tokens are saved when you leave their field. The
+Profile page is the exception: it has a **Save profile** button, because a
+profile can only be saved once name, job title and education are filled in.
+
 Keep the window open: closing it stops Job Radar. The dashboard is on port 80
 and other computers can open it too (see below); everyone logs in with an
 account; launching Job Radar opens the **Create account** page. Secrets are
@@ -299,7 +305,7 @@ V2EX node, Reddit, Hacker News, feed, or web page), whether it's working
 (working / failed checks / switched off, with **turn back on**), and a
 **Remove** button. A link that can't be read (an invite link, BOSS直聘,
 LinkedIn…) isn't added; the page says why. **Popular** buttons add common
-sources in one click. Save to start searching the new ones.
+sources in one click. Changes are saved at once and used from the next check.
 
 **In `config.toml`** the same list is the `en` array (an older `cn` array is
 still read, and the dashboard folds it into `en` when you save). Each URL is

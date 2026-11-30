@@ -221,10 +221,11 @@ input[type=email] { width: 100%; padding: .55rem .7rem; border: 1px solid var(--
 .drop { display: flex; align-items: center; justify-content: center; gap: .5rem; flex-direction: column; text-align: center;
   padding: 1.1rem; border: 2px dashed var(--line); border-radius: 10px; cursor: pointer; background: var(--panel-2); }
 .drop.over { border-color: var(--accent); background: var(--accent-soft); }
-.savebar { position: sticky; bottom: 1rem; z-index: 15; display: flex; align-items: center; gap: .75rem;
-  padding: .7rem 1rem; border-radius: 12px; background: var(--text); color: var(--bg); box-shadow: 0 8px 24px rgba(0,0,0,.2); }
-.savebar .btn { border-color: transparent; }
-.savebar .btn.ghost { background: transparent; color: var(--bg); }
+.autosave { position: fixed; left: 50%; bottom: 1rem; transform: translateX(-50%); z-index: 40; padding: .35rem .8rem;
+  border-radius: 99px; background: var(--panel); border: 1px solid var(--line); box-shadow: 0 4px 14px rgba(0,0,0,.12);
+  font-size: .85rem; color: var(--muted); pointer-events: none; transition: opacity .3s; }
+.autosave.as-bad { color: var(--bad); border-color: var(--bad); }
+.autosave.as-off { opacity: 0; }
 .toasts { position: fixed; right: 1rem; bottom: 1rem; z-index: 50; display: flex; flex-direction: column; gap: .5rem; max-width: min(420px, calc(100vw - 2rem)); }
 .toast { padding: .7rem .9rem; border-radius: 10px; background: var(--panel); border: 1px solid var(--line);
   box-shadow: 0 6px 20px rgba(0,0,0,.15); font-size: .92rem; }
@@ -742,11 +743,7 @@ input[type=password] { width: 100%; }
       <p class="muted small">Settings file: <span class="mono" id="cfg-path"></span></p>
     </section>
 
-    <div class="savebar hidden" id="savebar" role="region" aria-label="Unsaved changes">
-      <span id="savebar-text" style="flex:1">Unsaved changes</span>
-      <button class="btn ghost" id="discard" type="button">Discard</button>
-      <button class="btn primary" id="save" type="button">Save changes</button>
-    </div>
+    <div class="autosave as-off" id="autosave" role="status" aria-live="polite"></div>
   </main>
 </div>
 
@@ -760,7 +757,7 @@ const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 let S = null;            // last /api/state
-let dirty = {};          // unsaved setting changes: key -> value
+let dirty = {};          // setting changes not saved yet (being saved, waiting, or refused): key -> value
 let tab = "overview";
 let logSeq = 0;
 
@@ -823,23 +820,47 @@ $$("nav button").forEach((b) => b.addEventListener("click", () => show(b.dataset
 
 // ----------------------------------------------------------- settings
 function cfg(k) { return k in dirty ? dirty[k] : S.config[k]; }
-function updateSavebar() {
-  const n = Object.keys(dirty).length;
-  $("#savebar").classList.toggle("hidden", n === 0);
-  $("#savebar-text").textContent = `${n} unsaved change${n === 1 ? "" : "s"}`;
+// Settings save themselves (owner's request): clicks, switches, lists and
+// dropdowns at once; typed text once typing pauses, and when leaving the field.
+let queued = new Set(), saveTimer = null, saving = null, asTimer = null;
+function autosaveNote(text, bad) {
+  const el = $("#autosave"); clearTimeout(asTimer);
+  el.textContent = text; el.className = "autosave" + (bad ? " as-bad" : "");
+  if (!bad && text !== "Saving…") asTimer = setTimeout(() => el.classList.add("as-off"), 1600);
 }
-function setDirty(k, v) {
+function setDirty(k, v, delay = 0) {
   const isSecret = k in (S.secrets || {});
-  if (!isSecret && JSON.stringify(S.config[k]) === JSON.stringify(v)) delete dirty[k]; else dirty[k] = v;
-  updateSavebar();
+  if (!isSecret && JSON.stringify(S.config[k]) === JSON.stringify(v)) { delete dirty[k]; queued.delete(k); return; }
+  dirty[k] = v; queued.add(k);
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(flushSettings, delay);
+}
+async function flushSettings() {
+  clearTimeout(saveTimer); saveTimer = null;
+  if (saving) { await saving; if (!queued.size) return; }
+  if (!queued.size) return;
+  const changes = {}; for (const k of queued) changes[k] = dirty[k];
+  queued = new Set();
+  autosaveNote("Saving…");
+  saving = (async () => {
+    try {
+      const r = await api("POST", "/api/config", { changes });
+      S = r;
+      for (const k of Object.keys(changes)) if (!queued.has(k) && JSON.stringify(dirty[k]) === JSON.stringify(changes[k])) delete dirty[k];
+      render(); autosaveNote("Saved");
+    } catch (err) {
+      autosaveNote("Not saved: " + err.message, true); toast(err.message, "bad");
+    }
+  })();
+  await saving; saving = null;
+  if (queued.size) flushSettings();
 }
 async function saveNow(changes, quiet) {
+  await flushSettings();
   const r = await api("POST", "/api/config", { changes });
   S = r; for (const k of Object.keys(changes)) delete dirty[k];
-  render(true); updateSavebar(); if (!quiet) toast("Saved.");
+  render(true); if (!quiet) toast("Saved.");
 }
-$("#save").addEventListener("click", (e) => busy(e.currentTarget, () => saveNow({ ...dirty })));
-$("#discard").addEventListener("click", () => { dirty = {}; updateSavebar(); render(true); });
 
 // generic inputs bound to a config key
 function bindInputs() {
@@ -847,20 +868,24 @@ function bindInputs() {
     if (el.classList.contains("chips")) continue;
     const k = el.dataset.k;
     const ev = el.type === "checkbox" || el.type === "radio" || el.tagName === "SELECT" ? "change" : "input";
-    el.addEventListener(ev, () => {
+    const typed = ev === "input", secret = el.hasAttribute("data-secret");
+    const handler = (now) => {
       let v;
       if (el.type === "checkbox") v = el.checked;
       else if (el.type === "radio") { if (!el.checked) return; v = el.value; }
       else if (el.type === "number" || el.type === "range") v = el.value === "" ? 0 : Number(el.value);
       else v = el.value;
-      if (el.hasAttribute("data-secret") && v === "") { delete dirty[k]; updateSavebar(); return; }
-      setDirty(k, v);
+      if (secret && v === "") { delete dirty[k]; queued.delete(k); return; }
+      // a pasted key is saved when you leave the field, never half-typed
+      setDirty(k, v, now ? 0 : secret ? 2147483647 : el.type === "range" ? 400 : 900);
       if (k === "ai_provider") renderAI();
       if (k === "apply_min_score") $("#minscore-v").textContent = v;
-    });
+    };
+    el.addEventListener(ev, () => handler(!typed));
+    if (typed) el.addEventListener("change", () => handler(true));      // leaving the field saves at once
   }
-  for (const el of $$("[data-delay]")) el.addEventListener("input", () => {
-    const vals = $$("[data-delay]").map((x) => Number(x.value || 0)); setDirty("apply_delay_seconds", vals);
+  for (const el of $$("[data-delay]")) for (const ev of ["input", "change"]) el.addEventListener(ev, () => {
+    const vals = $$("[data-delay]").map((x) => Number(x.value || 0)); setDirty("apply_delay_seconds", vals, ev === "input" ? 900 : 0);
   });
   for (const box of $$(".chips")) chipInput(box);
 }
@@ -932,7 +957,7 @@ function renderSites(force) {
   const saved = new Set((S.search_list || []).map((x) => x.input));
   const loggedIn = !!(S.apply && S.apply.telegram_session);
   $("#src-list").innerHTML = srcList.map((x, i) => {
-    const status = !x.ok ? `<span class="tag bad">can't be read</span>` : saved.has(x.input) ? srcStatus(x.names) : `<span class="tag info">new: save to use</span>`;
+    const status = !x.ok ? `<span class="tag bad">can't be read</span>` : saved.has(x.input) ? srcStatus(x.names) : `<span class="tag info">saving…</span>`;
     const need = x.ok && x.needs === "telegram_login" && !loggedIn
       ? `<div class="small" style="color:var(--warn)">Reading a channel needs the Telegram login under Auto-apply → Telegram access.</div>` : "";
     return `<div class="src-row${x.ok ? "" : " src-bad"}"><div class="src-main"><div class="src-head"><b>${esc(x.kind)}</b>${status}</div>`
@@ -971,7 +996,7 @@ async function srcAdd(lines) {
 }
 $("#src-add-btn").addEventListener("click", (e) => busy(e.currentTarget, async () => {
   const box = $("#src-new"), n = await srcAdd(box.value.split(/[\n,，\s]+/));
-  if (n) { box.value = ""; toast(`Added ${n}. Save to start searching ${n > 1 ? "them" : "it"}.`); }
+  if (n) { box.value = ""; toast(`Added ${n}. ${n > 1 ? "They're" : "It's"} searched from the next check.`); }
 }));
 $("#src-new").addEventListener("keydown", (e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) $("#src-add-btn").click(); });
 
@@ -1084,7 +1109,7 @@ function renderAI() {
   $("#ai-match-hint").className = on ? "hint" : "hint warn-text";
 }
 $("#ai-test").addEventListener("click", (e) => busy(e.currentTarget, async () => {
-  if (Object.keys(dirty).length) await saveNow({ ...dirty }, true);
+  await flushSettings();
   $("#ai-result").innerHTML = "";
   try { const r = await api("POST", "/api/ai/test", {}); $("#ai-result").innerHTML = `<span class="tag ok">${esc(r.message)}</span>`; }
   catch (err) { $("#ai-result").innerHTML = `<span class="tag bad">Failed</span> <span class="small">${esc(err.message)}</span>`; }
@@ -1126,8 +1151,8 @@ $$("#mode-seg button").forEach((b) => b.addEventListener("click", async () => {
   catch (e) { toast(e.message, "bad"); }
 }));
 async function saveAccountFirst() {
-  const keys = ["telegram_api_id", "telegram_api_hash"].filter((k) => k in dirty);
-  if (keys.length) await saveNow(Object.fromEntries(keys.map((k) => [k, dirty[k]])), true);
+  for (const k of ["telegram_api_id", "telegram_api_hash"]) if (k in dirty) queued.add(k);
+  await flushSettings();
 }
 $("#tg-send").addEventListener("click", (e) => busy(e.currentTarget, async () => {
   await saveAccountFirst();
@@ -1574,7 +1599,7 @@ $("#restore-file").addEventListener("change", async (e) => {
   if (!ok) return;
   try {
     const r = await api("PUT", "/api/restore", undefined, await file.arrayBuffer());
-    S = r; dirty = {}; updateSavebar(); render(true);
+    S = r; dirty = {}; queued = new Set(); render(true);
     toast("Restored " + r.result.restored.join(", ") + (r.result.previous_files ? ". Previous files kept in " + r.result.previous_files : "") + ".");
   } catch (err) { toast(err.message, "bad"); }
 });
@@ -1603,7 +1628,9 @@ async function refresh() {
     $("#status-text").textContent = "Disconnected"; $("#status-pill").className = "pill warn";
   }
 }
-window.addEventListener("beforeunload", (e) => { if (Object.keys(dirty).length) { e.preventDefault(); e.returnValue = ""; } });
+window.addEventListener("beforeunload", (e) => {
+  if (queued.size || saving) { flushSettings(); e.preventDefault(); e.returnValue = ""; }   // still saving: ask before leaving
+});
 
 async function start() {
   if (AREA === "user" && ME.is_admin) { location.replace("/admin"); return; }
