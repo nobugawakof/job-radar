@@ -53,20 +53,6 @@ INDEX = Path(__file__).with_name("index.html")
 MAX_JSON = 1_000_000
 MAX_RESUME = 10_000_000
 
-# One-click suggestions under "Where to search" (any other link can be pasted).
-SUGGESTED_SITES = [
-    {"url": "https://news.ycombinator.com", "label": "Hacker News"},
-    {"url": "https://weworkremotely.com", "label": "We Work Remotely"},
-    {"url": "https://www.reddit.com/r/forhire", "label": "r/forhire"},
-    {"url": "https://www.reddit.com/r/remotejs", "label": "r/remotejs"},
-    {"url": "https://www.reddit.com/r/remotepython", "label": "r/remotepython"},
-    {"url": "https://www.reddit.com/r/RemoteJobs", "label": "r/RemoteJobs"},
-    {"url": "https://v2ex.com/go/jobs", "label": "V2EX 酷工作"},
-    {"url": "https://v2ex.com/go/remote", "label": "V2EX 远程"},
-    {"url": "https://ruby-china.org", "label": "Ruby China"},
-    {"url": "https://bsky.app", "label": "Bluesky"},
-]
-
 
 def _placeholder(v: Any) -> bool:
     return isinstance(v, str) and (not v.strip() or v.strip().upper().startswith("PASTE"))
@@ -325,7 +311,6 @@ def build_state(ctrl: Controller) -> dict[str, Any]:
                    "regions_set": bool(c.regions)},
         "checklist": checklist,
         "config": values, "secrets": secrets_info,
-        "suggested_sites": [{**s, "names": _describe_link(s["url"])["names"]} for s in SUGGESTED_SITES],
         "search_list": [_describe_link(u) for u in list(c.en) + list(c.cn)],
         "sources": sources, "using_default_sources": not has_sites,
         "recent": st.recent_jobs(50), "sent_total": st.sent_count(),

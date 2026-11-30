@@ -71,7 +71,7 @@ Your browser opens the dashboard, which walks you through three steps:
 1. **Scrape bot settings.** Create a bot with @BotFather, paste its token, press
    **Start** in your bot, then click **Find my chat**. No need to look up your
    chat id by hand.
-2. **Job search.** Under **Where to search**, paste the places to search (a
+2. **Job search.** Under **Sources**, paste the places to search (a
    Telegram channel, a job board page, an RSS feed), and type your keywords.
 3. **Switch on automatic checks** at the bottom of **Scrape bot settings**
    (and choose how often: every 1–24 hours).
@@ -291,7 +291,7 @@ export JOBRADAR_TELEGRAM_CHAT_ID=987654321
 
 ## Sources
 
-**On the dashboard:** Job search → **Where to search**. Paste one or more links,
+**On the dashboard:** Job search → **Sources**. Paste one or more links,
 one per line, and click **Add**, for example:
 
 ```
@@ -301,11 +301,12 @@ https://remoteok.com/remote-dev-jobs.rss
 ```
 
 Each link gets a row saying what Job Radar will read it as (Telegram channel,
-V2EX node, Reddit, Hacker News, feed, or web page), whether it's working
+V2EX, Reddit, Hacker News, feed, or web page), whether it's working
 (working / failed checks / switched off, with **turn back on**), and a
 **Remove** button. A link that can't be read (an invite link, BOSS直聘,
-LinkedIn…) isn't added; the page says why. **Popular** buttons add common
-sources in one click. Changes are saved at once and used from the next check.
+LinkedIn…) isn't added; the page says why. Changes are saved at once and
+used from the next check. With no sources at all, three built-in ones are
+used (Hacker News, We Work Remotely, Bluesky).
 
 **In `config.toml`** the same list is the `en` array (an older `cn` array is
 still read, and the dashboard folds it into `en` when you save). Each URL is
@@ -381,7 +382,7 @@ new source is one class implementing the `Collector` interface.
 A transient HTTP error (including a one-off `403`) is treated as a retryable
 failure, not a permanent block — a single blip won't kill a source. If a source
 does get disabled after repeated failures, turn it back on from the dashboard
-(**Job search → Where to search**, "turn back on"). To reset everything, delete `jobradar.db`;
+(**Job search → Sources**, "turn back on"). To reset everything, delete `jobradar.db`;
 you'll only risk re-sending recent postings once.
 
 The **HN** source specifically reads the current monthly *"Ask HN: Who is
@@ -406,7 +407,7 @@ job really matches your search, and drops it when it doesn't:
   only outside your regions, pay clearly below your monthly floor.
 
 It judges against your keywords, "Never send" words, remote switch, regions,
-salary floor and, best of all, **Describe the jobs you want** on the Job
+salary floor and, best of all, **Job description (AI check)** on the Job
 search tab (`ai_match_description`), e.g. "Backend or full-stack developer
 (Python, Go, Node.js), remote. No sales, marketing or support roles." Missing
 information is never a reason to drop a job, and when the AI is unsure or

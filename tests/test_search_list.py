@@ -74,7 +74,6 @@ class DashboardTests(unittest.TestCase):
         st = self.call("GET", "/api/state")[1]
         self.assertEqual([x["kind"] for x in st["search_list"]], ["Hacker News", "V2EX"])
         self.assertNotIn("known_sites", st)
-        self.assertTrue(all(s["names"] for s in st["suggested_sites"]))
 
     def test_describe_endpoint(self):
         status, body = self.call("POST", "/api/sources/describe",

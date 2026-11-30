@@ -81,6 +81,17 @@ undo it by accident.
   session is not moved (the user links their own again).
 - Applications stays on the admin page (everyone's, for oversight).
 
+## Job search tab: only what's needed (owner's request: "as simple as possible")
+- Two cards. **Sources**: link box + rows (kind, status, link, Remove; the
+  explanation only for a link that can't be read, plus the Telegram-login
+  warning). **Filters**: Keywords, Exclude, Job description (AI check), Min
+  salary (USD / month), Max job age (days). No subtitle, hints or notices.
+- Removed from the page (still in config.toml with their values):
+  `require_salary`, `repost_window_days`, `max_messages_per_run`. Removed
+  entirely: the Popular suggestions (`SUGGESTED_SITES`), the empty-list note,
+  the built-in/[[sources]] status list, the AI-off hint, the rules notice.
+  The fixed rules (remote only, Greater China + SEA, Review) are in the README.
+
 ## Remote only, always (owner's request)
 - The owner only looks for remote work, so the "Remote jobs only" switch is
   gone and `load()` ignores `remote_only` in config.toml (an old `false` saved
