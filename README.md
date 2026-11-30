@@ -75,9 +75,9 @@ Your browser opens the dashboard, which walks you through three steps:
 3. **Switch on automatic checks** on the Overview page.
 
 Optional tabs: **AI** (paste a free Gemini key, then click **Test**) and
-**Auto-apply** (upload your résumé, log in to your Telegram account with a
-code, set up email, and preview drafts). **Applications** and **Activity** show
-what happened and why.
+**Auto-apply** (the mode, limits and résumé settings for everyone, and the
+Telegram API ID/hash users need to link their accounts). **Applications** and
+**Activity** show what happened and why.
 
 Keep the window open: closing it stops Job Radar. The dashboard is on port 80
 and other computers can open it too (see below); everyone logs in with an
@@ -142,9 +142,13 @@ Telegram account, job alerts, applications and conversations.
   `python3 -m jobradar.cli admin-password`.
 - Upgrading from a version where the administrator was `kof311`: that account
   becomes `admin`, with the same data and password.
-- The administrator sees and manages everything: the bot, job search, AI keys,
-  auto-apply settings, review queue, activity, everyone's applications, and
-  the **Users** page.
+- The administrator page is for **settings and management only**: the bot,
+  job search, AI keys, auto-apply settings, review queue, activity,
+  everyone's applications, and the **Users** page. It has no Profile or
+  Messages, and the administrator doesn't apply for jobs. To job-hunt
+  yourself, create a general account on `/` like everyone else.
+- The administrator's Telegram login (Auto-apply → Telegram access) only reads
+  public Telegram job channels; a spare account is fine.
 
 **Users sign up themselves** (**Create account** on the login page) and are
 logged in at once. A user only sees:
@@ -166,8 +170,9 @@ administrator's.
   Telegram account and a complete profile gets their own applications: a
   résumé made from *their* profile, sent from *their* Telegram account, with
   their own daily cap, cooldowns and "applied" notices.
-- Users apply by Telegram only; email goes out from the administrator's
-  mailbox, so it's used for the administrator's applications only.
+- Users apply by Telegram only (sending email per user is not built yet,
+  status.md A1), so postings that list only an email address are not applied
+  to.
 - Replies from recruiters show up in each user's own **Messages**.
 
 **Managing accounts (Users page)**
@@ -178,6 +183,12 @@ administrator's.
 - **Delete**: removes the account, its profile, applications, conversations,
   résumés and Telegram login. The administrator can't be restricted or
   deleted.
+- **Your own job-hunting data** (shown only when there is some): a profile,
+  applications or conversations the administrator account still holds from
+  before accounts existed. Pick a new username and password and click **Move
+  to this account**: the profile, applications (with their résumé PDFs),
+  queue, cooldowns and conversations move to that general account. Log in
+  with it on `/` and link your Telegram there again.
 
 **Security**
 - Passwords are stored salted and hashed (PBKDF2), never as text.
@@ -400,10 +411,9 @@ delivered posting ─▶ names a contact? ─▶ passes apply gates? ─▶ AI f
 
 ### Set it up
 
-1. **Your profile → your résumé.** On the dashboard's **Profile** page, enter
-   your details; Job Radar makes the résumé PDF from them (see
-   [Résumés made from your profile](#résumés-made-from-your-profile)). Or set
-   **Résumé to send → My own PDF** and upload one (`resume_source = "uploaded"`).
+1. **Your profile → your résumé.** Each user, logged in on `/`, enters their
+   details on the **Profile** page; Job Radar makes the résumé PDF from them
+   (see [Résumés made from your profile](#résumés-made-from-your-profile)).
 2. **AI (recommended).** Set `use_ai = true` and a Gemini or Claude key (see
    above). For each posting the AI scores how well your résumé fits (0–100) and
    writes a short, specific message. It uses only facts from your résumé, in
@@ -411,7 +421,9 @@ delivered posting ─▶ names a contact? ─▶ passes apply gates? ─▶ AI f
    Without AI, `apply_keywords` is required and every application uses your
    fixed template (`apply_template_zh` in Chinese, `apply_template` in English).
 3. **Telegram account** (for Telegram contacts). A bot can't message people who
-   never started it, so this logs in as *you*:
+   never started it, so each user links their own account under **My
+   Telegram**. The administrator enters the API ID/hash once. On the server,
+   install Telethon:
    ```bash
    pip install telethon
    ```
@@ -423,8 +435,10 @@ delivered posting ─▶ names a contact? ─▶ passes apply gates? ─▶ AI f
    It asks for the code Telegram sends you (and your 2FA password, if set) and
    saves `jobradar-data/jobradar-user.session`. **Keep that file private: it gives full access
    to your Telegram account.** It's git-ignored.
-4. **Email** (for email-only postings). Fill in the `smtp_*` settings. For
-   Gmail, use `smtp.gmail.com:587` with an
+4. **Email** (`smtp_*` settings in `config.toml`): only used by the
+   command-line `test-apply --send` and older single-user setups; the
+   dashboard no longer shows it, since users apply by Telegram. For Gmail, use
+   `smtp.gmail.com:587` with an
    [App Password](https://myaccount.google.com/apppasswords).
 5. **Check the wiring:**
    ```bash

@@ -83,7 +83,9 @@ Service.run (service.py)  ── takes the cross-process run lock (one check at 
 
 Per-user tables carry `user_id` (1 = the administrator): applications,
 apply_queue, contacts, apply_paused, conversations (and their messages),
-profile. `State.for_user(uid)` reads and writes one user's rows.
+profile. `State.for_user(uid)` reads and writes one user's rows. The
+administrator only manages, so user 1's rows are leftovers from before
+accounts; `State.move_personal_data(1, uid)` hands them to a general user.
 | `messages` | Each message: direction `out` or `in`, text, subject, attachment, external_id (Telegram message id or email Message-ID, unique per conversation), job_fingerprint, job_title |
 
 Some files are deliberately **not** in the database:

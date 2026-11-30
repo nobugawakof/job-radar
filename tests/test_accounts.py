@@ -281,6 +281,49 @@ class AdminTests(Server):
         self.assertEqual(self.call("POST", "/api/auth/login", {"username": "dan", "password": "brandnew99"})[0], 200)
 
 
+class AdminDataMoveTests(Server):
+    def test_move_the_admins_own_data_to_a_user(self):
+        st = self.state
+        st.set_profile(PROFILE)
+        (self.dir / "resumes").mkdir()
+        (self.dir / "resumes" / "Mei_fp1.pdf").write_bytes(b"%PDF-1.4")
+        st.finish_application("fp1", {"status": "sent", "mode": "auto", "at": utcnow().isoformat(), "title": "Go dev",
+                                      "resume_file": "resumes/Mei_fp1.pdf"})
+        st.add_message(st.conversation_id("telegram", "@hr_anna"), "out", "Hello")
+        body = self.call("GET", "/api/users", cookie=self.admin)[1]
+        self.assertEqual(body["admin_personal"], {"has_profile": True, "profile_name": "Mei Chen", "applications": 1,
+                                                  "conversations": 1, "any": True})
+        # a name that's taken or reserved is refused, and nothing moves
+        self.signup("taken")
+        self.assertEqual(self.call("POST", "/api/users/adopt", {"username": "taken", "password": "password123"},
+                                   cookie=self.admin)[0], 409)
+        self.assertEqual(self.call("POST", "/api/users/adopt", {"username": "root", "password": "password123"},
+                                   cookie=self.admin)[0], 400)
+        self.assertEqual(self.call("POST", "/api/users/adopt", {"username": "mei", "password": "password123"},
+                                   cookie=self.signup("other"))[0], 403)
+        status, body, _ = self.call("POST", "/api/users/adopt", {"username": "mei", "password": "password123"},
+                                    cookie=self.admin)
+        self.assertEqual(status, 200, body)
+        self.assertFalse(body["admin_personal"]["any"])
+        uid = st.user_by_name("mei")["id"]
+        mine = st.for_user(uid)
+        self.assertEqual(mine.get_profile()["name"], "Mei Chen")
+        self.assertEqual(st.get_profile(), {})
+        self.assertEqual(len(mine.conversations()), 1)
+        app = mine.get_application("fp1")
+        self.assertEqual(app["resume_file"], f"resumes/u{uid}/Mei_fp1.pdf")
+        self.assertTrue((self.dir / app["resume_file"]).exists())
+        self.assertFalse((self.dir / "resumes" / "Mei_fp1.pdf").exists())
+        # the new account logs in on the main page and sees its data
+        cookie = self.call("POST", "/api/auth/login", {"username": "mei", "password": "password123"})[2]["Set-Cookie"]
+        cookie = cookie.split(";")[0].split("=", 1)[1]
+        apps = self.call("GET", "/api/applications", cookie=cookie)[1]["applications"]
+        self.assertEqual([a["fingerprint"] for a in apps], ["fp1"])
+        # nothing left to move
+        self.assertEqual(self.call("POST", "/api/users/adopt", {"username": "mei2", "password": "password123"},
+                                   cookie=self.admin)[0], 400)
+
+
 class FakeTransport:
     def __init__(self):
         self.sent = []
@@ -348,6 +391,10 @@ class RuntimeTests(unittest.TestCase):
         def senders(config, base):
             return {"telegram": Sender(config.telegram_session_path)}
 
+        self.st.set_profile(PROFILE)
+        admin_sess = acc.session_file(acc.session_path(self.svc.config, self.svc.base_dir, self.st.user_get(1)))
+        admin_sess.parent.mkdir(parents=True, exist_ok=True)
+        admin_sess.write_text("x")
         p = Posting(title="Go dev", description="Contact @hr_anna to apply", source="tg", source_tier="A",
                     source_url="https://t.me/x/1", posted_at=utcnow(), collected_at=utcnow(),
                     content_hash="fp1", source_type="telegram")
@@ -359,7 +406,7 @@ class RuntimeTests(unittest.TestCase):
             cfg = self.svc.config.__class__(**{**self.svc.config.__dict__, "apply_keywords": ["go"]})
             self.svc.config = cfg
             report = EveryoneApplier(self.svc).run([p], utcnow())
-        # only the user who has a Telegram login and a profile applied (the admin has neither here)
+        # only the user applied: the administrator never applies, even with a Telegram login and a profile
         self.assertEqual([(Path(s).name, c, f) for s, c, f in sent], [(sess.name, "@hr_anna", "Mei_Chen_Resume.pdf")])
         self.assertEqual(self.st.for_user(self.uid).get_application("fp1")["status"], "sent")
         self.assertIsNone(self.st.get_application("fp1"))                     # nothing under the admin

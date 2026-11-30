@@ -21,6 +21,8 @@ come from the audit the owner works through one item at a time; keep them.
 - Dashboard on other devices: switch, addresses + QR codes, Tailscale guide.
 - Accounts: sign-up/login on `/`, administrator "admin" on its own page `/admin`, Users page (create, restrict,
   delete, new password), per-user profile/Telegram/alerts/auto-apply/messages.
+- Admin page is settings and management only; the admin doesn't apply; "Move to this account" hands the
+  admin's pre-account data to a general user.
 
 ## Open
 

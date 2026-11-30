@@ -910,6 +910,32 @@ class State:
         with self._tx() as db:
             db.execute(f"UPDATE users SET {sets} WHERE id = ?", (*fields.values(), user_id))
 
+    def personal_summary(self, user_id: int) -> dict[str, Any]:
+        """How much personal data an account holds (profile name, applications, conversations)."""
+        prof = self._one("SELECT data FROM profile WHERE user_id = ?", (user_id,))
+        try:
+            name = (json.loads(prof["data"]) or {}).get("name", "") if prof else ""
+        except (TypeError, ValueError):
+            name = ""
+        apps = self._one("SELECT COUNT(*) AS n FROM applications WHERE user_id = ?", (user_id,))["n"]
+        convs = self._one("SELECT COUNT(*) AS n FROM conversations WHERE user_id = ?", (user_id,))["n"]
+        return {"has_profile": bool(prof), "profile_name": name, "applications": apps, "conversations": convs,
+                "any": bool(prof) or bool(apps) or bool(convs)}
+
+    def move_personal_data(self, from_id: int, to_id: int) -> None:
+        """Give every personal row of one account (profile, applications, queue,
+        cooldowns, pauses, conversations) to another account."""
+        with self._tx() as db:
+            db.execute("DELETE FROM profile WHERE user_id = ? AND EXISTS (SELECT 1 FROM profile WHERE user_id = ?)",
+                       (to_id, from_id))
+            for table in _USER_TABLES:
+                db.execute(f"UPDATE OR IGNORE {table} SET user_id = ? WHERE user_id = ?", (to_id, from_id))
+
+    def set_resume_file(self, fingerprint: str, path: str) -> None:
+        with self._tx() as db:
+            db.execute("UPDATE applications SET resume_file = ? WHERE user_id = ? AND fingerprint = ?",
+                       (path, self.user_id, fingerprint))
+
     def user_delete(self, user_id: int) -> None:
         """Remove an account and all of its personal data (not the administrator)."""
         if int(user_id) == ADMIN_ID:

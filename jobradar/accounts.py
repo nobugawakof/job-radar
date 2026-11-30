@@ -1,8 +1,10 @@
 """What each account uses at run time.
 
-The administrator ("admin", user 1) keeps everything as before: the settings in
-config.toml, the Telegram session in ``telegram_session_path``, the bot chat in
-``telegram_chat_id``, email and the uploaded résumé.
+The administrator ("admin", user 1) only manages: the settings in
+config.toml, the Telegram session in ``telegram_session_path`` (reads public
+channels) and the bot chat in ``telegram_chat_id``. It doesn't apply for jobs or
+sync conversations; any personal data it holds from before accounts can be moved
+to a general user (``State.move_personal_data``).
 
 Every other user gets the shared search and the administrator's settings, but:
 

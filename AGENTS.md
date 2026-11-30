@@ -32,9 +32,12 @@ match to the owner's Telegram bot chat. Optional extras:
   network (the owner uses it over the internet); Windows Firewall rule added
   automatically when run as administrator; QR codes for the addresses.
 - **Accounts:** open sign-up on `/`; the administrator is `admin` (user id 1,
-  logs in only on `/admin`; formerly `kof311`; owns
-  all pre-account data). Users get their own profile, Telegram login, alerts
-  chat, applications and messages; settings stay admin-only.
+  logs in only on `/admin`; formerly `kof311`). The admin page is settings and
+  management only: no Profile or Messages, and the admin never applies or
+  syncs conversations. Pre-account personal data under user 1 can be moved to
+  a general user from the Users page (`/api/users/adopt`). Users get their own
+  profile, Telegram login, alerts chat, applications and messages; settings
+  stay admin-only.
 
 ## Hard rules
 

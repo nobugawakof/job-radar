@@ -25,8 +25,8 @@ class AlreadyRunning(RuntimeError):
 
 
 class EveryoneApplier:
-    """Auto-apply for every account: the administrator as before, then each
-    active user who has linked a Telegram account and completed a profile,
+    """Auto-apply for every active user who has linked a Telegram account and
+    completed a profile (the administrator only manages, it doesn't apply),
     with their own résumé, cooldowns, daily cap and notices. Built fresh at
     every run, so new users join without a restart."""
 
@@ -39,8 +39,6 @@ class EveryoneApplier:
         from .resume.profile import is_complete
 
         svc = self.service
-        admin = svc.state.user_get(1) or {"id": 1, "role": "admin"}
-        yield admin, build_applier(svc.config, svc.state, base_dir=svc.base_dir, notify=svc.notify_owner)
         for u in svc.members():
             st = svc.state.for_user(u["id"])
             if not has_telegram(svc.config, svc.base_dir, u) or not is_complete(st.get_profile()):
@@ -51,15 +49,16 @@ class EveryoneApplier:
     def run(self, postings, now):
         from .apply.engine import ApplyReport
 
-        total: ApplyReport | None = None
+        total: ApplyReport = ApplyReport(mode=(self.service.config.apply_mode or "off"))
+        first = True
         for user, applier in self._appliers():
             try:
                 r = applier.run(postings, now)
             except Exception as e:  # noqa: BLE001 - one account's trouble never stops the others
                 log.exception("auto-apply failed for one account")
                 r = ApplyReport(mode=applier.mode, alerts=[f"auto-apply failed for {user.get('username')}: {e}"])
-            if total is None:
-                total = r
+            if first:
+                total, first = r, False
                 continue
             for f in ("queued", "sent", "previewed", "skipped_fit", "skipped_cooldown", "failed", "expired", "waiting"):
                 setattr(total, f, getattr(total, f) + getattr(r, f))
@@ -154,7 +153,7 @@ class Service:
         from .accounts import has_telegram, user_config
         from .apply.conversations import sync_telegram
 
-        people = [user] if user else [self.state.user_get(1)] + self.members()
+        people = [user] if user else self.members()      # the administrator has no conversations of its own
         total = {"synced": 0, "new_replies": 0}
         for u in people:
             if u is None:

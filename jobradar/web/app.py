@@ -330,9 +330,6 @@ def build_state(ctrl: Controller) -> dict[str, Any]:
          "done": has_sites and "keywords" in raw},
         {"id": "autorun", "label": "Switch on automatic checks", "done": bool(c.auto_run), "tab": "overview"},
     ]
-    if (c.apply_mode or "off") != "off" and (c.resume_source or "generated") == "generated":
-        checklist.append({"id": "profile", "label": "Fill in your profile (your résumé is made from it)",
-                          "done": _profile_complete(st), "tab": "profile"})
     return {
         "version": __version__,
         "config_file": str(ctrl.config_path),
@@ -502,6 +499,7 @@ class Api:
             ("POST", "/api/users/status"): self.users_status,
             ("POST", "/api/users/delete"): self.users_delete,
             ("POST", "/api/users/password"): self.users_password,
+            ("POST", "/api/users/adopt"): self.users_adopt,
             ("POST", "/api/bot/link"): self.bot_link,
             ("POST", "/api/bot/unlink"): self.bot_unlink,
             ("GET", "/api/applications"): self.applications,
@@ -1018,7 +1016,39 @@ class Api:
                         "bot_linked": bool(acc.bot_chat(c, u)),
                         "profile_complete": is_complete(st.for_user(u["id"]).get_profile()),
                         "is_admin": acc.is_admin(u)})
-        return {"users": out}
+        return {"users": out, "admin_personal": st.personal_summary(1)}
+
+    def users_adopt(self, body: dict[str, Any]) -> dict[str, Any]:
+        """Move the administrator's own job-hunting data (profile, applications,
+        conversations: from before accounts) to a new general user account."""
+        import shutil
+
+        try:
+            name = auth.check_username(str(body.get("username") or ""))
+            password = auth.check_password(str(body.get("password") or ""))
+        except auth.AuthError as e:
+            raise ApiError(str(e)) from e
+        st = self.ctrl.service.state
+        _require(st.personal_summary(1)["any"], "The administrator account has no profile, applications or messages to move.")
+        try:
+            uid = st.user_create(name, auth.hash_password(password))
+        except ValueError as e:
+            raise ApiError(str(e), 409) from e
+        st.move_personal_data(1, uid)
+        # their résumé files go to the new account's folder, so its links keep working
+        base, mine = self.ctrl.base_dir, st.for_user(uid)
+        for a in mine.list_applications(100000):
+            rel = a.get("resume_file") or ""
+            if not rel.startswith("resumes/") or rel.startswith(f"resumes/u{uid}/"):
+                continue
+            src = base / rel
+            dst = base / "resumes" / f"u{uid}" / rel[len("resumes/"):]
+            if src.exists():
+                dst.parent.mkdir(parents=True, exist_ok=True)
+                shutil.move(str(src), str(dst))
+            mine.set_resume_file(a["fingerprint"], dst.relative_to(base).as_posix())
+        log.info("the administrator's own data was moved to a new user account")
+        return self.users_list(None)
 
     def _target(self, body: dict[str, Any]) -> dict[str, Any]:
         try:

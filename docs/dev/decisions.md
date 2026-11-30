@@ -37,8 +37,8 @@ undo it by accident.
   primary key). Shared: jobs, sent, signatures, sources, runs, review queue.
 - Users share the admin's Telegram API ID/hash (one app can log in many
   accounts) and the admin's bot. Alerts chat linking: `/start CODE` handled by
-  the bot inbox. Users apply by Telegram only (email is the admin's mailbox)
-  and have no uploaded-résumé fallback.
+  the bot inbox. Users apply by Telegram only (per-user email is A1) and have
+  no uploaded-résumé fallback.
 - Every job delivered to the admin is copied to each active user's linked
   chat (best effort). Auto-apply runs per account in sequence
   (`service.EveryoneApplier`), so a run takes longer with more users.
@@ -61,6 +61,25 @@ undo it by accident.
   page and anyone else on the admin page (same answer whether or not the
   name exists). The server serves the same page for `/` and `/admin`; the
   page picks its side from the path. "kof311" is now an ordinary name.
+
+## The admin page is settings and management only (owner's request)
+- The owner said the admin doesn't need the regular users' pages, only the
+  settings (bot, AI keys and so on). So the admin has no Profile or Messages
+  tab, and the Auto-apply tab keeps only shared settings (mode, which jobs,
+  limits, paper size/page limit, templates, the Telegram API ID/hash and the
+  channel-reading login). Removed from the page: résumé upload/source,
+  applicant name, plain-text résumé, email/SMTP card and test, draft preview,
+  and the "send by Telegram/Email" choice (users apply by Telegram only). The
+  API endpoints for those still exist (CLI and older setups).
+- At run time `EveryoneApplier` and `sync_conversations` skip user 1; the
+  admin's bot chat still gets every job alert, and its Telegram session still
+  reads public channels.
+- Personal data the admin account holds from the single-user days isn't
+  deleted: the Users page offers "Move to this account", which creates a
+  general user and reassigns every per-user row (`State.move_personal_data`)
+  and moves `resumes/*.pdf` paths into `resumes/u<id>/`. The admin's Telegram
+  session is not moved (the user links their own again).
+- Applications stays on the admin page (everyone's, for oversight).
 
 ## Port 80, open to every network (owner's request)
 - The owner's server is an AWS Windows VM reached over the internet; the
