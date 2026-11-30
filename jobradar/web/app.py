@@ -291,12 +291,6 @@ def build_state(ctrl: Controller) -> dict[str, Any]:
                         "failures": info.get("failures", 0), "last_success": info.get("last_success")})
     counts = st.application_counts()  # sent / dry_run / skipped_fit / skipped_cooldown / failed
     has_sites = bool(c.en or c.cn or raw.get("sources"))
-    checklist = [
-        {"id": "telegram", "label": "Connect your Telegram bot", "done": ctrl.configured(), "tab": "telegram"},
-        {"id": "search", "label": "Choose sites and keywords", "tab": "search",
-         "done": has_sites and "keywords" in raw},
-        {"id": "autorun", "label": "Switch on automatic checks", "done": bool(c.auto_run), "tab": "telegram"},
-    ]
     return {
         "version": __version__,
         "config_file": str(ctrl.config_path),
@@ -309,7 +303,6 @@ def build_state(ctrl: Controller) -> dict[str, Any]:
         "unread_messages": st.unread_total(),
         "review": {"pending": st.review_counts().get("pending", 0), "mode": c.unknown_location,
                    "regions_set": bool(c.regions)},
-        "checklist": checklist,
         "config": values, "secrets": secrets_info,
         "search_list": [_describe_link(u) for u in list(c.en) + list(c.cn)],
         "sources": sources, "using_default_sources": not has_sites,

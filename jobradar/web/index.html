@@ -136,13 +136,6 @@ a.btn { color: inherit; text-decoration: none; }
 .tile .k { font-size: .8rem; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
 .tile .v { font-size: 1.45rem; font-weight: 650; margin-top: .15rem; font-variant-numeric: tabular-nums; }
 .tile .s { font-size: .82rem; color: var(--muted); }
-.steps { list-style: none; margin: .3rem 0 0; padding: 0; display: flex; flex-direction: column; gap: .5rem; }
-.steps li { display: flex; align-items: center; gap: .75rem; padding: .55rem .7rem; border-radius: 9px; background: var(--panel-2); }
-.steps .n { flex: none; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%;
-  border: 2px solid var(--line); font-weight: 650; font-size: .85rem; color: var(--muted); }
-.steps li.done .n { background: var(--ok); border-color: var(--ok); color: #fff; }
-.steps li.done span.t { color: var(--muted); text-decoration: line-through; }
-.steps li .btn { margin-left: auto; }
 .funnel { display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; font-variant-numeric: tabular-nums; }
 .funnel span.n { font-weight: 650; }
 .funnel .arrow { color: var(--muted); }
@@ -329,27 +322,16 @@ input[type=password] { width: 100%; }
     <section class="view" data-view="overview">
       <div class="view-head"><h2>Overview</h2></div>
 
-      <div class="card" id="getting-started">
-        <h3>Get started</h3>
-        <p class="muted small">Three steps and Job Radar starts sending matching jobs to your Telegram.</p>
-        <ol class="steps" id="steps"></ol>
-      </div>
-
       <div class="grid4">
         <div class="tile"><div class="k">Last check</div><div class="v" id="t-last">—</div><div class="s" id="t-last-s"></div></div>
         <div class="tile"><div class="k">Next check</div><div class="v" id="t-next">—</div><div class="s" id="t-next-s"></div></div>
-        <div class="tile"><div class="k">Jobs sent</div><div class="v" id="t-sent">0</div><div class="s">remembered, never sent twice</div></div>
+        <div class="tile"><div class="k">Jobs sent</div><div class="v" id="t-sent">0</div><div class="s"></div></div>
         <div class="tile"><div class="k">Applications</div><div class="v" id="t-apps">0</div><div class="s" id="t-apps-s"></div></div>
       </div>
 
       <div class="card">
         <div class="card-head"><h3>Last check</h3><span class="muted small" id="last-when"></span></div>
-        <div id="last-run"><p class="empty">No check has run yet. Click <b>Check now</b> once your Telegram bot is connected.</p></div>
-      </div>
-
-      <div class="card">
-        <div class="card-head"><h3>Check history</h3></div>
-        <div class="tablewrap"><table><thead><tr><th>When</th><th>Trigger</th><th class="num">Fetched</th><th class="num">Sent</th><th>Problems</th></tr></thead><tbody id="history"></tbody></table></div>
+        <div id="last-run"><p class="empty">No check yet.</p></div>
       </div>
 
       <div class="card">
@@ -360,9 +342,7 @@ input[type=password] { width: 100%; }
 
     <!-- ============================================================ PROFILE -->
     <section class="view hidden" data-view="profile">
-      <div class="view-head"><h2>Profile</h2>
-        <p class="muted">Enter the facts once; Job Radar makes your résumé from them and, with AI on, tailors it to each job before sending it. <span class="req">*</span> = required.</p></div>
-      <div class="note">The AI only rewrites, translates and reorders what you enter here. It never adds jobs, skills, dates or numbers you didn't write, and anything it can't trace back to this page is left out. Empty sections are simply not on the résumé.</div>
+      <div class="view-head"><h2>Profile</h2></div>
       <div id="pf-status"></div>
 
       <div class="card stack">
@@ -377,7 +357,6 @@ input[type=password] { width: 100%; }
           <div class="field"><label for="pf-phone">Phone</label><input id="pf-phone" type="tel" data-pf="phone" autocomplete="tel"></div>
           <div class="field"><label for="pf-email">Email</label><input id="pf-email" type="email" data-pf="email" autocomplete="email"></div>
         </div>
-        <span class="hint small muted">Gender and date of birth are common on Chinese résumés but optional; leave them empty to keep them off.</span>
       </div>
 
       <div class="card stack">
@@ -387,27 +366,25 @@ input[type=password] { width: 100%; }
       </div>
 
       <div class="card stack">
-        <h3>Summary &amp; technical skills <span class="muted small">(optional)</span></h3>
-        <div class="field"><label for="pf-summary">About you (professional summary)</label><textarea id="pf-summary" data-pf="summary" rows="3" placeholder="A few facts you want in your introduction, e.g. 五年后端开发经验，专注支付系统。"></textarea>
-          <span class="hint">The AI writes the personal introduction from this and the rest of your profile. Without AI, this text is the introduction.</span></div>
-        <div class="field"><label for="pf-skills">Technical skills</label><textarea id="pf-skills" data-pf="skills" rows="4" placeholder="后端：Go, Python, gRPC&#10;数据库：PostgreSQL, Redis&#10;Docker, Kubernetes"></textarea>
-          <span class="hint">One group per line, kept exactly as you type it; "Label: …" shows the label in bold.</span></div>
+        <h3>Summary &amp; technical skills</h3>
+        <div class="field"><label for="pf-summary">About you (professional summary)</label><textarea id="pf-summary" data-pf="summary" rows="3" placeholder="e.g. 五年后端开发经验，专注支付系统。"></textarea></div>
+        <div class="field"><label for="pf-skills">Technical skills</label><textarea id="pf-skills" data-pf="skills" rows="4" placeholder="后端：Go, Python, gRPC&#10;数据库：PostgreSQL, Redis&#10;Docker, Kubernetes"></textarea></div>
       </div>
 
       <div class="card stack">
-        <h3>Work experience <span class="muted small">(optional)</span></h3>
+        <h3>Work experience</h3>
         <div class="pf-rows" id="pf-experience"></div>
         <div><button class="btn small" type="button" data-pf-add="experience">+ Add a job</button></div>
       </div>
 
       <div class="card stack">
-        <h3>Notable projects <span class="muted small">(optional)</span></h3>
+        <h3>Notable projects</h3>
         <div class="pf-rows" id="pf-projects"></div>
         <div><button class="btn small" type="button" data-pf-add="projects">+ Add a project</button></div>
       </div>
 
       <div class="card stack">
-        <h3>Languages <span class="muted small">(optional)</span></h3>
+        <h3>Languages</h3>
         <div class="pf-rows" id="pf-languages"></div>
         <div><button class="btn small" type="button" data-pf-add="languages">+ Add a language</button></div>
       </div>
@@ -415,13 +392,12 @@ input[type=password] { width: 100%; }
       <div class="card stack">
         <h3>Preview</h3>
         <div class="field"><label for="pf-posting">Job post to tailor to (optional)</label>
-          <textarea id="pf-posting" rows="4" placeholder="Paste a job post to see the résumé the AI would send for it. Leave empty for your general résumé."></textarea></div>
+          <textarea id="pf-posting" rows="3" placeholder="Optional: paste a job post"></textarea></div>
         <div id="pf-preview-out"></div>
       </div>
 
       <div class="card stack">
-        <h3>Fill in from an existing résumé <span class="muted small">(AI)</span></h3>
-        <p class="muted small">The AI copies the facts from a résumé into the fields above for you to check. Nothing is saved until you press Save.</p>
+        <h3>Fill in from a résumé PDF (AI)</h3>
         <div class="row">
           <label class="btn small" for="pf-import-file">Choose a résumé PDF…</label><input type="file" id="pf-import-file" accept="application/pdf,.pdf" class="hidden">
           <button class="btn small" type="button" id="pf-import-saved" data-admin>Use my uploaded résumé</button>
@@ -437,8 +413,7 @@ input[type=password] { width: 100%; }
 
     <!-- ============================================================ MY TELEGRAM -->
     <section class="view hidden" data-view="mytg">
-      <div class="view-head"><h2>My Telegram</h2>
-        <p class="muted">Link your own Telegram account (applications are sent from it) and the chat where you get job alerts.</p></div>
+      <div class="view-head"><h2>My Telegram</h2></div>
       <div class="card stack">
         <h3>1. Your Telegram account</h3>
         <div id="mtg-status"></div>
@@ -448,7 +423,7 @@ input[type=password] { width: 100%; }
           <div class="field hidden" id="mtg-pw-row"><label for="mtg-pw">Two-step verification password</label><input id="mtg-pw" type="password"></div>
           <div class="row"><button class="btn primary" type="button" id="mtg-next">Send code</button></div>
         </div>
-        <p class="muted small">Job Radar keeps this login on the computer that runs it, to send your applications and read recruiters' replies. Whoever runs that computer (the administrator) could use it too, so only link your account if you trust them. You can log out here at any time.</p>
+        <p class="muted small">The login is kept on the Job Radar server; its administrator could use it.</p>
       </div>
       <div class="card stack">
         <h3>2. Your alerts chat</h3>
@@ -462,7 +437,7 @@ input[type=password] { width: 100%; }
 
     <!-- ============================================================ USERS (admin) -->
     <section class="view hidden" data-view="users">
-      <div class="view-head"><h2>Users</h2><p class="muted">Everyone with an account. Anyone who can open this page can sign up; you can restrict or delete accounts here.</p></div>
+      <div class="view-head"><h2>Users</h2></div>
       <div id="users-admin-note"></div>
       <div class="card"><div class="tablewrap"><table class="users-table">
         <thead><tr><th>User</th><th>Status</th><th>Telegram</th><th>Alerts</th><th>Profile</th><th>Sent</th><th>Last login</th><th></th></tr></thead>
@@ -470,7 +445,6 @@ input[type=password] { width: 100%; }
       <div class="card stack hidden" id="adopt-card">
         <h3>Your own job-hunting data</h3>
         <p class="small" id="adopt-what"></p>
-        <p class="muted small">The administrator page only manages Job Radar. To keep applying with this data, move it to a general user account and log in with it on the main page (link your Telegram there again).</p>
         <div class="grid2">
           <div class="field"><label for="ad-name">New username</label><input id="ad-name" type="text" autocomplete="off"></div>
           <div class="field"><label for="ad-pass">Password</label><input id="ad-pass" type="password" autocomplete="new-password"></div>
@@ -481,7 +455,7 @@ input[type=password] { width: 100%; }
         <h3>Create an account</h3>
         <div class="grid2">
           <div class="field"><label for="nu-name">Username</label><input id="nu-name" type="text" autocomplete="off"></div>
-          <div class="field"><label for="nu-pass">Password (tell them; they can change it)</label><input id="nu-pass" type="text" autocomplete="off"></div>
+          <div class="field"><label for="nu-pass">Password</label><input id="nu-pass" type="text" autocomplete="off"></div>
         </div>
         <div><button class="btn primary" type="button" id="nu-create">Create account</button></div>
       </div>
@@ -489,45 +463,32 @@ input[type=password] { width: 100%; }
 
     <!-- ============================================================ TELEGRAM -->
     <section class="view hidden" data-view="telegram">
-      <div class="view-head"><h2>Scrape bot settings</h2><span id="tg-status"></span>
-        <p class="muted">Jobs arrive as messages from your own Telegram bot. Set it up (about two minutes), then choose how often it checks for new jobs.</p></div>
+      <div class="view-head"><h2>Scrape bot settings</h2><span id="tg-status"></span></div>
 
-      <div class="card">
-        <div class="card-head"><span class="tag info">Step 1</span><h3>Create your bot</h3></div>
-        <p>In Telegram, open <a href="https://t.me/BotFather" target="_blank" rel="noopener">@BotFather</a>, send <code>/newbot</code>, and follow the prompts. It replies with a token like <code>123456:ABC-def…</code>.</p>
-        <div class="field" style="margin-top:.6rem">
-          <label for="bot-token">Bot token</label>
+      <div class="card stack">
+        <h3>Bot</h3>
+        <div class="field">
+          <label for="bot-token">Bot token <span class="muted small">(from <a href="https://t.me/BotFather" target="_blank" rel="noopener">@BotFather</a>)</span></label>
           <div class="row"><input id="bot-token" type="password" autocomplete="off" spellcheck="false" style="flex:1;min-width:14rem">
             <button class="btn primary" id="bot-connect" type="button">Connect</button></div>
           <span class="hint" id="bot-token-hint"></span>
         </div>
-      </div>
-
-      <div class="card">
-        <div class="card-head"><span class="tag info">Step 2</span><h3>Choose where jobs go</h3></div>
-        <p id="bot-open">Open your bot in Telegram and press <b>Start</b> (or send it any message). Then click <b>Find my chat</b>.</p>
-        <div class="row" style="margin:.5rem 0"><button class="btn" id="bot-find" type="button">Find my chat</button>
+        <p class="small" id="bot-open">Press <b>Start</b> in your bot, then:</p>
+        <div class="row"><button class="btn" id="bot-find" type="button">Find my chat</button>
+          <button class="btn" id="bot-test" type="button">Send test message</button>
           <span class="muted small" id="chat-current"></span></div>
         <div id="chat-list"></div>
       </div>
 
-      <div class="card">
-        <div class="card-head"><span class="tag info">Step 3</span><h3>Send a test message</h3></div>
-        <div class="row"><button class="btn" id="bot-test" type="button">Send test message</button></div>
-      </div>
-
-      <div class="card">
-        <div class="stack">
-          <div class="card-head"><span class="tag info">Step 4</span><h3>Check for new jobs</h3></div>
-          <label class="switch"><input type="checkbox" id="autorun">
-            <span><b>Check for new jobs automatically</b><span class="muted small">Keeps running while this window is open, and catches up after your computer wakes from sleep.</span></span></label>
-          <div class="row">
-            <label for="interval" class="label">Every</label>
-            <select id="interval" style="width:auto">
-              <option value="1">1 hour</option><option value="2">2 hours</option><option value="4">4 hours</option>
-              <option value="6">6 hours</option><option value="12">12 hours</option><option value="24">24 hours</option>
-            </select>
-          </div>
+      <div class="card stack">
+        <h3>Schedule</h3>
+        <label class="switch"><input type="checkbox" id="autorun"><span><b>Check automatically</b></span></label>
+        <div class="row">
+          <label for="interval" class="label">Every</label>
+          <select id="interval" style="width:auto">
+            <option value="1">1 hour</option><option value="2">2 hours</option><option value="4">4 hours</option>
+            <option value="6">6 hours</option><option value="12">12 hours</option><option value="24">24 hours</option>
+          </select>
         </div>
       </div>
     </section>
@@ -563,24 +524,23 @@ input[type=password] { width: 100%; }
 
     <!-- ============================================================ AI -->
     <section class="view hidden" data-view="ai">
-      <div class="view-head"><h2>AI</h2><p class="muted">Optional. Makes job cards cleaner, filters out posts from job seekers, and writes your applications.</p></div>
+      <div class="view-head"><h2>AI</h2></div>
       <div class="card stack">
-        <label class="switch"><input type="checkbox" data-k="use_ai"><span><b>Use AI</b><span class="muted small">Only jobs that passed your filters are sent to the AI, once each.</span></span></label>
+        <label class="switch"><input type="checkbox" data-k="use_ai"><span><b>Use AI</b></span></label>
         <div class="choice" role="radiogroup" aria-label="AI provider">
-          <label><input type="radio" name="provider" value="gemini" data-k="ai_provider"><span><b>Google Gemini</b><br><span class="muted small">Free tier, enough for personal use. <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Get a key</a></span></span></label>
-          <label><input type="radio" name="provider" value="claude" data-k="ai_provider"><span><b>Anthropic Claude</b><br><span class="muted small">Paid, needs credits. <a href="https://console.anthropic.com/" target="_blank" rel="noopener">Get a key</a></span></span></label>
+          <label><input type="radio" name="provider" value="gemini" data-k="ai_provider"><span><b>Google Gemini</b> <span class="muted small">free · <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">key</a></span></span></label>
+          <label><input type="radio" name="provider" value="claude" data-k="ai_provider"><span><b>Anthropic Claude</b> <span class="muted small">paid · <a href="https://console.anthropic.com/" target="_blank" rel="noopener">key</a></span></span></label>
         </div>
         <div class="field" id="key-gemini"><label for="k-gemini">Gemini API key</label><input id="k-gemini" type="password" autocomplete="off" data-k="gemini_api_key" data-secret></div>
         <div class="field" id="key-claude"><label for="k-claude">Anthropic API key</label><input id="k-claude" type="password" autocomplete="off" data-k="anthropic_api_key" data-secret></div>
-        <div class="field"><label for="ai-model">Model <span class="muted small">(optional)</span></label><input id="ai-model" type="text" data-k="ai_model" spellcheck="false"><span class="hint" id="ai-model-hint"></span></div>
+        <div class="field"><label for="ai-model">Model <span class="muted small">(optional)</span></label><input id="ai-model" type="text" data-k="ai_model" spellcheck="false"></div>
         <div class="row"><button class="btn" id="ai-test" type="button">Test AI</button><span id="ai-result"></span></div>
       </div>
     </section>
 
     <!-- ============================================================ AUTO-APPLY -->
     <section class="view hidden" data-view="apply">
-      <div class="view-head"><h2>Auto-apply</h2>
-        <p class="muted">For every user who has linked their Telegram account and filled in their Profile: sends a short application with their own résumé, from their own Telegram account, to the Telegram contact a job post names. These settings apply to everyone.</p></div>
+      <div class="view-head"><h2>Auto-apply</h2></div>
 
       <div class="card stack">
         <h3>Mode</h3>
@@ -592,7 +552,6 @@ input[type=password] { width: 100%; }
 
       <div class="card stack">
         <h3>Résumés</h3>
-        <p class="muted small">Each user's résumé is made from their own Profile, tailored to each job when AI is on.</p>
         <div class="grid2">
           <div class="field"><label for="paper-size">Paper size</label>
             <select id="paper-size" data-k="resume_page_size">
@@ -601,43 +560,29 @@ input[type=password] { width: 100%; }
               <option value="auto">Automatic: Letter for US/Canada jobs, A4 elsewhere</option>
             </select></div>
           <div class="field"><label for="max-pages">Page limit</label>
-            <input id="max-pages" type="number" min="0" max="10" data-k="resume_max_pages">
-            <span class="hint">Users are warned when a résumé runs longer. 0 = no limit.</span></div>
+            <input id="max-pages" type="number" min="0" max="10" data-k="resume_max_pages"></div>
         </div>
       </div>
 
       <div class="card stack">
-        <h3>Which jobs to apply to</h3>
+        <h3>Applications</h3>
         <div class="field"><label for="msg-lang">Message language</label>
           <select id="msg-lang" data-k="message_language" style="max-width:24rem">
             <option value="zh">中文 Chinese (default)</option>
             <option value="en">English</option>
             <option value="auto">Same as the job post (跟随职位语言)</option>
-          </select>
-          <span class="hint">Applications (AI-written or the template) and Job Radar's notices in Telegram use this language.</span></div>
+          </select></div>
         <div class="field"><label for="minscore">Minimum fit score: <b id="minscore-v"></b> / 100</label>
-          <input id="minscore" type="range" min="0" max="100" step="5" data-k="apply_min_score">
-          <span class="hint">With AI on, each job is scored against each user's résumé. 70 is a sensible start; raise it if the dry run shows poor matches.</span></div>
+          <input id="minscore" type="range" min="0" max="100" step="5" data-k="apply_min_score"></div>
         <div class="field"><label>Only apply to jobs mentioning</label>
-          <div class="chips" data-k="apply_keywords" data-ph="e.g. python, 后端"></div>
-          <span class="hint" id="apply-kw-hint">Optional with AI on. Required without AI, otherwise nothing is applied to.</span></div>
+          <div class="chips" data-k="apply_keywords" data-ph="e.g. python, 后端"></div></div>
         <div class="field"><label>Never apply to jobs mentioning</label>
           <div class="chips" data-k="apply_exclude_keywords" data-ph="e.g. senior, lead, on-site"></div></div>
       </div>
 
-      <div class="card">
-        <h3>Safety limits</h3>
-        <div class="grid2">
-          <div class="field"><label for="a-cap">Applications per day (max)</label><input id="a-cap" type="number" min="1" max="50" data-k="apply_daily_cap"><span class="hint">Keep it low: Telegram restricts accounts that message many strangers.</span></div>
-          <div class="field"><label for="a-cool">Never message the same person again for (days)</label><input id="a-cool" type="number" min="0" data-k="apply_contact_cooldown_days"></div>
-          <div class="field"><label for="a-dmin">Wait between sends (seconds)</label><div class="row"><input id="a-dmin" type="number" min="0" style="width:6rem" data-delay="0"> to <input type="number" min="0" style="width:6rem" data-delay="1" aria-label="Maximum wait"></div></div>
-          <div class="field"><label for="a-age">Don't apply to jobs older than (days)</label><input id="a-age" type="number" min="0" data-k="apply_max_age_days"></div>
-        </div>
-      </div>
-
       <div class="card stack" id="tg-account">
         <div class="card-head"><h3>Telegram access</h3><span id="tga-status"></span></div>
-        <p class="muted small">The <b>API ID</b> and <b>API hash</b> let users link their own Telegram accounts (they apply from those). Get them at <a href="https://my.telegram.org" target="_blank" rel="noopener">my.telegram.org</a> → <i>API development tools</i>. The account logged in below is only used to read public Telegram job channels.</p>
+        <p class="muted small">API ID and hash from <a href="https://my.telegram.org" target="_blank" rel="noopener">my.telegram.org</a>. The login below reads public channels.</p>
         <div class="note warn hidden" id="telethon-missing">Telegram login needs an extra package. In a terminal, run <code>pip install telethon</code>, then restart Job Radar. (The Windows <code>.exe</code> already includes it.)</div>
         <div class="grid2">
           <div class="field"><label for="tg-id">API ID</label><input id="tg-id" type="text" inputmode="numeric" data-k="telegram_api_id"></div>
@@ -652,16 +597,8 @@ input[type=password] { width: 100%; }
             <div class="row"><input id="tg-pw" type="password" style="flex:1;min-width:10rem"><button class="btn primary" id="tg-pw-btn" type="button">Log in</button></div></div>
         </div>
         <div id="tga-done" class="row hidden"><button class="btn" id="tg-check" type="button">Check login</button><button class="btn danger" id="tg-logout" type="button">Log out</button></div>
-        <p class="muted small">Logging in creates <code>jobradar-user.session</code> next to the config. It gives full access to that Telegram account, so never share it. A spare account is fine: it only reads public channels.</p>
       </div>
 
-      <details class="card">
-        <summary>Messages used without AI (中文 / English)</summary>
-        <div class="stack" style="margin-top:.7rem">
-          <div class="field"><label for="tpl-zh">中文消息 (Chinese message)</label><textarea id="tpl-zh" rows="5" data-k="apply_template_zh"></textarea></div>
-          <div class="field"><label for="tpl">English message</label><textarea id="tpl" rows="5" data-k="apply_template"></textarea><span class="hint"><code>{title}</code> becomes the job title, <code>{name}</code> the user's name.</span></div>
-        </div>
-      </details>
     </section>
 
     <!-- ============================================================ MESSAGES -->
@@ -669,7 +606,7 @@ input[type=password] { width: 100%; }
       <div class="view-head"><h2>Messages</h2>
         <button class="btn small" id="msg-sync" type="button">Check for replies</button>
         <span class="muted small" id="msg-sync-note"></span>
-        <p class="muted">Your conversations with recruiters and HR, one per person. They live in your Telegram account; Job Radar mirrors them here and checks for new replies every few minutes.</p></div>
+</div>
       <div id="msg-hint"></div>
       <div class="msgs" id="msgs">
         <div class="msg-list" id="msg-list"></div>
@@ -679,31 +616,27 @@ input[type=password] { width: 100%; }
 
     <!-- ============================================================ REVIEW -->
     <section class="view hidden" data-view="review">
-      <div class="view-head"><h2>Review</h2><p class="muted">Jobs that don't say where they hire. Decide here or with the buttons in Telegram. Unanswered jobs expire after two weeks.</p></div>
-      <div id="review-mode"></div>
+      <div class="view-head"><h2>Review</h2></div>
       <div id="review-suggestions" class="stack"></div>
       <div id="review-list" class="stack"></div>
     </section>
 
     <!-- ============================================================ HISTORY -->
     <section class="view hidden" data-view="history">
-      <div class="view-head"><h2>Applications</h2><p class="muted">Everything auto-apply sent, previewed, skipped or failed.</p></div>
+      <div class="view-head"><h2>Applications</h2></div>
       <div id="paused"></div>
       <div class="card"><div class="tablewrap"><table>
         <thead><tr><th>When</th><th>Result</th><th>Fit</th><th>To</th><th>Job</th></tr></thead>
         <tbody id="apps"></tbody></table></div></div>
-      <div class="card"><h3>Waiting in the queue</h3><p class="muted small">Over today's limit, or waiting for a paused channel.</p><ul class="jobs" id="queue"></ul></div>
+      <div class="card"><h3>Queue</h3><ul class="jobs" id="queue"></ul></div>
     </section>
 
     <!-- ============================================================ ACTIVITY -->
     <!-- ============================================================ BACKUP -->
     <section class="view hidden" data-view="backup">
-      <div class="view-head"><h2>Backup</h2><p class="muted">Save everything to one file, or bring it back on this or another computer.</p></div>
+      <div class="view-head"><h2>Backup</h2></div>
       <div class="card stack">
-        <div class="card-head"><h3>Backup &amp; restore</h3></div>
-        <p class="muted small">Everything Job Radar keeps is in one folder: <span class="mono" id="data-folder"></span>. A backup saves the settings and keys, and the database (accounts, profiles, applications, messages, history), as one file, to move to another computer or keep safe. Résumé PDFs are made again from the profiles. It contains your keys, so keep it private.</p>
-        <label class="row small"><input type="checkbox" id="backup-login"> Include the channel-reading Telegram login (full access to that account — only for moving to another computer)</label>
-        <p class="muted small">Users' own Telegram logins are not in the backup; after a move they link their accounts again under My Telegram.</p>
+        <label class="row small"><input type="checkbox" id="backup-login"> Include the Telegram login</label>
         <div class="row">
           <a class="btn" id="backup-link" href="/api/backup?login=0" download>Download backup</a>
           <label class="btn" for="restore-file">Restore from a backup…</label>
@@ -713,9 +646,8 @@ input[type=password] { width: 100%; }
     </section>
 
     <section class="view hidden" data-view="activity">
-      <div class="view-head"><h2>Activity</h2><p class="muted">What Job Radar is doing, live. Useful when something doesn't work.</p></div>
+      <div class="view-head"><h2>Activity</h2></div>
       <div class="log" id="log" aria-live="polite"></div>
-      <p class="muted small">Settings file: <span class="mono" id="cfg-path"></span></p>
     </section>
 
     <div class="autosave as-off" id="autosave" role="status" aria-live="polite"></div>
@@ -859,9 +791,6 @@ function bindInputs() {
     el.addEventListener(ev, () => handler(!typed));
     if (typed) el.addEventListener("change", () => handler(true));      // leaving the field saves at once
   }
-  for (const el of $$("[data-delay]")) for (const ev of ["input", "change"]) el.addEventListener(ev, () => {
-    const vals = $$("[data-delay]").map((x) => Number(x.value || 0)); setDirty("apply_delay_seconds", vals, ev === "input" ? 900 : 0);
-  });
   for (const box of $$(".chips")) chipInput(box);
 }
 function fillInputs(force) {
@@ -883,8 +812,6 @@ function fillInputs(force) {
     else if (el.type === "radio") el.checked = el.value === v;
     else el.value = v ?? "";
   }
-  const d = cfg("apply_delay_seconds") || [45, 120];
-  $$("[data-delay]").forEach((el, i) => { if (force || el !== document.activeElement) el.value = d[i] ?? ""; });
   $("#minscore-v").textContent = cfg("apply_min_score");
 }
 
@@ -970,10 +897,6 @@ $("#src-new").addEventListener("keydown", (e) => { if (e.key === "Enter" && (e.c
 
 // -------------------------------------------------------------- overview
 function renderOverview() {
-  const steps = S.checklist;
-  $("#getting-started").classList.toggle("hidden", steps.every((s) => s.done));
-  $("#steps").innerHTML = steps.map((s, i) => `<li class="${s.done ? "done" : ""}"><span class="n">${s.done ? "✓" : i + 1}</span><span class="t">${esc(s.label)}</span>${s.done ? "" : `<button class="btn small" data-go="${s.tab}">Set up</button>`}</li>`).join("");
-  $$("[data-go]").forEach((b) => b.onclick = () => show(b.dataset.go));
   $("#t-last").textContent = S.last_run ? rel(S.last_run) : "Never";
   $("#t-last-s").textContent = when(S.last_run);
   $("#t-next").textContent = S.running ? "Running" : S.next_run ? rel(S.next_run) : "Off";
@@ -990,22 +913,10 @@ function renderOverview() {
   const L = S.last_summary;
   $("#last-when").textContent = L ? `${rel(L.at)} · ${L.trigger}` : "";
   if (L) {
-    const rj = L.rejected || {}, drops = Object.entries(rj).filter(([, v]) => v).map(([k, v]) => `${v} ${k}`).join(", ");
-    const srcRows = (L.sources || []).map((s) => {
-      const st = s.status === "ok" ? "" : `<span class="tag bad">${esc(s.status)}</span> <span class="small muted">${esc(s.error)}</span>`;
-      const d = Object.entries(s.drops || {}).map(([k, v]) => `${v} ${k.replace("_", "-")}`).join(", ");
-      return `<tr><td>${esc(s.name)} ${st}</td><td class="num">${s.items}</td><td class="num">${s.passed}</td><td class="num">${s.sent}</td><td class="small muted">${esc(d)}</td></tr>`;
-    }).join("");
-    const ap = L.apply ? `<p class="small">Auto-apply (${esc(L.apply.mode.replace("_", " "))}): ${L.apply.mode === "dry_run" ? L.apply.previewed + " previewed" : L.apply.sent + " sent"}, ${L.apply.skipped_fit} low fit, ${L.apply.failed} failed, ${L.apply.waiting} waiting.</p>` : "";
     $("#last-run").innerHTML = `
-      <div class="funnel"><span><span class="n">${L.fetched}</span> fetched</span><span class="arrow">→</span><span><span class="n">${L.detected}</span> job posts</span><span class="arrow">→</span><span><span class="n">${L.passed}</span> matched</span><span class="arrow">→</span><span><span class="n">${L.delivered}</span> sent to you</span></div>
-      <p class="small muted">${drops ? `Dropped: ${esc(drops)}. ` : ""}${L.already_sent ? `${L.already_sent} already sent before${L.reposts ? ` (${L.reposts} reworded reposts)` : ""}. ` : ""}${L.merged ? `${L.merged} duplicates merged. ` : ""}${L.held_back ? `${L.held_back} held for the next check. ` : ""}</p>
-      ${ap}
-      ${(L.alerts || []).map((a) => `<div class="note warn small" style="margin:.4rem 0">${esc(a)}</div>`).join("")}
-      <div class="tablewrap"><table><thead><tr><th>Source</th><th class="num">Fetched</th><th class="num">Matched</th><th class="num">Sent</th><th>Dropped</th></tr></thead><tbody>${srcRows}</tbody></table></div>`;
+      <div class="funnel"><span><span class="n">${L.fetched}</span> fetched</span><span class="arrow">→</span><span><span class="n">${L.passed}</span> matched</span><span class="arrow">→</span><span><span class="n">${L.delivered}</span> sent</span>${L.review ? `<span class="arrow">·</span><span><span class="n">${L.review}</span> to review</span>` : ""}</div>
+      ${(L.alerts || []).map((a) => `<div class="note warn small" style="margin:.4rem 0">${esc(a)}</div>`).join("")}`;
   }
-  $("#history").innerHTML = (S.history || []).length ? S.history.map((r) => `<tr><td class="small">${esc(when(r.started_at))}</td><td class="small muted">${esc(r.trigger)}</td><td class="num">${r.fetched}</td><td class="num">${r.delivered}</td><td>${r.errors ? `<span class="tag warn">${r.errors} source${r.errors > 1 ? "s" : ""} failed</span>` : `<span class="tag ok">none</span>`}</td></tr>`).join("")
-    : `<tr><td colspan="5" class="empty">No checks yet.</td></tr>`;
   $("#recent").innerHTML = S.recent.length ? S.recent.map((j) => `<li><a href="${esc(j.url)}" target="_blank" rel="noopener noreferrer">${esc(j.title)}</a><div class="small muted">${esc(j.source)} · ${rel(j.at)}${j.location ? " · " + esc(j.location) : ""}${j.salary ? " · " + esc(j.salary) : ""}</div></li>`).join("")
     : `<li class="empty">Nothing sent yet.</li>`;
 }
@@ -1029,15 +940,15 @@ function renderTelegram() {
   $("#bot-token").placeholder = s.env ? "Set by an environment variable" : s.set ? `Saved (${s.hint}). Paste a new one to replace.` : "123456789:AA…";
   $("#tg-status").innerHTML = S.configured ? `<span class="tag ok">Connected</span>` : `<span class="tag warn">Not set up</span>`;
   $("#nav-tg").innerHTML = S.configured ? "" : `<span class="tag warn">!</span>`;
-  $("#chat-current").textContent = S.config.telegram_chat_id ? `Current chat: ${S.config.telegram_chat_id}` : "No chat chosen yet.";
+  $("#chat-current").textContent = S.config.telegram_chat_id ? `Current chat: ${S.config.telegram_chat_id}` : "No chat yet.";
 }
 function showChats(found) {
   botUser = found.bot.username;
   $("#bot-token-hint").innerHTML = botUser ? `Connected to <b>@${esc(botUser)}</b>.` : "";
-  $("#bot-open").innerHTML = `Open <a href="https://t.me/${esc(botUser)}" target="_blank" rel="noopener">@${esc(botUser)}</a> in Telegram and press <b>Start</b> (or send it any message). Then click <b>Find my chat</b>.`;
+  $("#bot-open").innerHTML = `Press <b>Start</b> in <a href="https://t.me/${esc(botUser)}" target="_blank" rel="noopener">@${esc(botUser)}</a>, then:`;
   const chats = found.chats;
   $("#chat-list").innerHTML = chats.length ? `<div class="stack">${chats.map((c) => `<div class="row"><button class="btn small ${String(S.config.telegram_chat_id) === c.id ? "" : "primary"}" data-chat="${esc(c.id)}">${String(S.config.telegram_chat_id) === c.id ? "Selected" : "Use this"}</button><span><b>${esc(c.name)}</b> <span class="muted small">${esc(c.type)} · ${esc(c.id)}</span></span></div>`).join("")}</div>`
-    : `<div class="note warn">No chats found yet. Open your bot in Telegram, press <b>Start</b> or send it a message, then click <b>Find my chat</b> again.</div>`;
+    : `<div class="note warn">No chat found. Press <b>Start</b> in your bot and try again.</div>`;
   $$("[data-chat]").forEach((b) => b.onclick = () => busy(b, async () => { await saveNow({ telegram_chat_id: b.dataset.chat }, true); toast("Chat saved. Now send a test message."); showChats(found); }));
 }
 $("#bot-connect").addEventListener("click", (e) => busy(e.currentTarget, async () => {
@@ -1056,7 +967,6 @@ function renderAI() {
   $("#key-gemini").classList.toggle("hidden", p !== "gemini");
   $("#key-claude").classList.toggle("hidden", p !== "claude");
   $("#ai-model").placeholder = p === "gemini" ? "gemini-2.5-flash (default)" : "claude-opus-5-5 (default)";
-  $("#ai-model-hint").textContent = p === "gemini" ? "Leave empty to pick a working Gemini model automatically." : "claude-haiku-5-5 is cheaper.";
 }
 $("#ai-test").addEventListener("click", (e) => busy(e.currentTarget, async () => {
   await flushSettings();
@@ -1079,7 +989,6 @@ function renderApply() {
   $("#nav-messages").innerHTML = S.unread_messages ? '<span class="tag info">' + S.unread_messages + "</span>" : "";
   $("#nav-review").innerHTML = S.review.pending ? '<span class="tag warn">' + S.review.pending + "</span>" : "";
   $("#nav-apply").innerHTML = mode === "auto" ? `<span class="tag ok">on</span>` : mode === "dry_run" ? `<span class="tag info">dry run</span>` : "";
-  $("#apply-kw-hint").textContent = cfg("use_ai") ? "Optional, because the AI already checks fit against each user's résumé." : "Required while AI is off, otherwise nothing is applied to.";
   // Telegram account
   $("#telethon-missing").classList.toggle("hidden", S.apply.telethon);
   const logged = S.apply.telegram_session;
@@ -1211,18 +1120,6 @@ $("#msg-sync").addEventListener("click", (e) => busy(e.currentTarget, async () =
 async function loadReview(data) {
   try {
     const d = data || await api("GET", "/api/review");
-    const mode = S.review.mode;
-    let modeNote = "";
-    if (!S.review.regions_set) {
-      modeNote = '<div class="note">No hiring area is set in config.toml (regions), so every job is sent and nothing needs review.</div>';
-    } else if (mode !== "review") {
-      const what = mode === "send" ? "sent marked “Location not stated”" : "dropped";
-      modeNote = '<div class="note">New jobs that don\'t say where they hire are currently <b>' + what +
-        '</b> (unknown_location in config.toml).</div>';
-    } else {
-      modeNote = '<div class="note small">English posts that don\'t say whether they hire in Greater China, Southeast Asia or worldwide, and Chinese posts that name somewhere else, wait here. ✅ sends the job to the bot chat; ❌ skips it.</div>';
-    }
-    $("#review-mode").innerHTML = modeNote;
     $("#review-suggestions").innerHTML = d.suggestions.map((s) => '<div class="note warn">' + esc(s.text) + "</div>").join("");
     $("#review-list").innerHTML = d.pending.length ? d.pending.map((r) =>
       '<div class="card"><div class="stack">' +
@@ -1236,7 +1133,6 @@ async function loadReview(data) {
       const r = await api("POST", "/api/review/decide", { id: Number(b.dataset.rv), approve: !!b.dataset.ok });
       toast(r.message, /Couldn't/.test(r.message) ? "bad" : "ok"); loadReview(r); refresh();
     }));
-    $$("#review-mode [data-go]").forEach((b) => b.onclick = () => show(b.dataset.go));
   } catch (e) { toast(e.message, "bad"); }
 }
 
@@ -1565,8 +1461,6 @@ function render(force) {
   text.textContent = S.running ? "Checking for jobs…" : !S.configured ? "Setup needed"
     : S.config.auto_run ? `Checking every ${Math.round(S.config.run_interval_hours)} h` : "Automatic checks off";
   $("#run-btn").disabled = S.running;
-  $("#cfg-path").textContent = S.config_file;
-  $("#data-folder").textContent = S.data_folder;
   fillInputs(force); renderSites(force); renderOverview(); renderTelegram(); renderAI(); renderApply();
 }
 let wasRunning = false;

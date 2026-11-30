@@ -173,4 +173,6 @@ dashboard tests, start `web.make_server(cfg, port=0)` and send the cookie and th
   - Long unbroken text (paths, tokens, URLs) must be able to wrap. `.mono`
     has `overflow-wrap: anywhere`; the long data-folder path once made the
     Overview tab too wide on phones.
+- The owner wants the page minimal: a label and the control, no hint lines or
+  explanatory paragraphs (decisions.md, "Every tab: only what's needed").
 - Edit scripts that replace exact strings should `assert s.count(old) == 1` first.

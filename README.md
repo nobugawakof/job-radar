@@ -66,7 +66,7 @@ Everything is set up from a page in your browser: no config file to edit.
   python3 -m jobradar.cli web
   ```
 
-Your browser opens the dashboard, which walks you through three steps:
+Your browser opens the dashboard. Set it up in three steps:
 
 1. **Scrape bot settings.** Create a bot with @BotFather, paste its token, press
    **Start** in your bot, then click **Find my chat**. No need to look up your
@@ -80,6 +80,15 @@ Optional tabs: **AI** (paste a free Gemini key, then click **Test**) and
 **Auto-apply** (the mode, limits and résumé settings for everyone, and the
 Telegram API ID/hash users need to link their accounts). **Applications** and
 **Activity** show what happened and why.
+
+The dashboard shows only the settings you need. Less common ones are set in
+`config.toml` and keep their values: applications per day (`apply_daily_cap`),
+wait between sends (`apply_delay_seconds`), contact cooldown
+(`apply_contact_cooldown_days`), maximum job age for applying
+(`apply_max_age_days`), the message templates used without AI
+(`apply_template_zh` / `apply_template`), the repost window
+(`repost_window_days`), most jobs per check (`max_messages_per_run`) and
+"only jobs that state a salary" (`require_salary`).
 
 Settings save themselves: a click, switch, dropdown or list change is saved at
 once, and typed text as soon as you pause or leave the field (a small "Saved"
@@ -412,7 +421,7 @@ search tab (`ai_match_description`), e.g. "Backend or full-stack developer
 (Python, Go, Node.js), remote. No sales, marketing or support roles." Missing
 information is never a reason to drop a job, and when the AI is unsure or
 unavailable the job is kept. Each dropped job is logged on the Activity tab
-with the AI's reason, and the Overview's last check counts them ("N by AI").
+with the AI's reason.
 Keyword filters alone can't tell what a job is mainly about, so with AI off
 loosely related jobs do get through. Two providers:
 

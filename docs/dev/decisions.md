@@ -81,6 +81,19 @@ undo it by accident.
   session is not moved (the user links their own again).
 - Applications stays on the admin page (everyone's, for oversight).
 
+## Every tab: only what's needed (owner's request: "as simple as possible")
+- Owner chose "all tabs". No subtitles, hints, notices or explanatory
+  paragraphs; security notes shrink to one line (My Telegram). Overview: tiles,
+  a one-line last check (fetched → matched → sent · to review, plus alerts)
+  and recent jobs; the Get-started checklist (and `checklist` in /api/state),
+  check history and per-source table are gone. Scrape bot settings: one Bot
+  card (token, find chat, test) and a Schedule card. Auto-apply: Mode,
+  Résumés, Applications, Telegram access; Safety limits and the templates
+  left the page (config.toml only, README lists them). Backup: the two
+  buttons and the login checkbox.
+- When adding UI, keep to this: a label and the control, no hint line, unless
+  the owner asks.
+
 ## Job search tab: only what's needed (owner's request: "as simple as possible")
 - Two cards. **Sources**: link box + rows (kind, status, link, Remove; the
   explanation only for a link that can't be read, plus the Telegram-login
