@@ -21,6 +21,7 @@ come from the audit the owner works through one item at a time; keep them.
 - Dashboard on other devices: port 80 on every network, addresses printed at launch, Tailscale guide
   (the on-page addresses/QR card was removed at the owner's request).
 - Bot tab renamed "Scrape bot settings"; automatic checks moved there from Overview.
+- Backup & restore moved from Overview to its own Backup tab (admin only).
 - Accounts: sign-up/login on `/`, administrator "admin" on its own page `/admin`, Users page (create, restrict,
   delete, new password), per-user profile/Telegram/alerts/auto-apply/messages.
 - Admin page is settings and management only; the admin doesn't apply; "Move to this account" hands the

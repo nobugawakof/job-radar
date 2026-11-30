@@ -57,7 +57,7 @@ Service.run (service.py)  ── takes the cross-process run lock (one check at 
 | `web/configfile.py` | Validates and writes `config.toml` atomically. `SECTIONS`, `_CHOICES`, `SECRET_KEYS` |
 | `web/netinfo.py` | This computer's network addresses (home network / Tailscale), printed at launch |
 | `web/tglogin.py` | Phone → code → 2FA login for the user's Telegram account, plus check and logout |
-| `web/index.html` | The whole UI (vanilla JS). Tabs: overview, telegram (shown as "Scrape bot settings": bot + automatic checks), search, ai, apply, profile, mytg, messages, review, history, users, activity |
+| `web/index.html` | The whole UI (vanilla JS). Tabs: overview, telegram (shown as "Scrape bot settings": bot + automatic checks), search, ai, apply, profile, mytg, messages, review, history, users, backup, activity |
 
 ## Database (`jobradar.db`, schema v7)
 

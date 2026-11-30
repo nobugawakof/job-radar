@@ -216,9 +216,12 @@ Older versions kept these files loose beside the program; they're moved into
 the folder automatically the first time. You never need to open them, because
 the dashboard manages them all.
 
-**Backup and restore:** on the Overview page, **Download backup** saves
-settings, history and résumé as one `.zip`. Tick the box to include your
-Telegram login, but only when moving to another computer. **Restore from a
+**Backup and restore:** on the **Backup** tab (administrator page),
+**Download backup** saves the settings and keys and the database (accounts,
+profiles, applications, messages, history) as one `.zip`; résumé PDFs are made
+again from the profiles. Tick the box to include the channel-reading Telegram
+login, but only when moving to another computer. Users' own Telegram logins
+aren't included (status.md A2); they link them again. **Restore from a
 backup…** puts it back; the files it replaces are moved to a
 `before-restore-<time>` folder, never deleted. Without the dashboard:
 
