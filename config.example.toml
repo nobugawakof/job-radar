@@ -45,7 +45,7 @@ exclude_keywords = [
   # "marketing", "growth", "sales", "designer", "recruiter", "community",
   # "市场推广", "用户增长", "增长", "运营", "销售", "招商", "客服", "设计师",
 ]
-remote_only = true
+# Only remote jobs are searched (on-site and hybrid are always dropped).
 regions     = ["Greater China", "Southeast Asia"]   # where you can work (plus remote worldwide); empty = this default
 chinese_posts_local = true  # posts written in Chinese count as being in that area (unless they name somewhere else)
 unknown_location = "review"  # jobs that don't say where they hire: "review" (ask me) / "send" / "drop"

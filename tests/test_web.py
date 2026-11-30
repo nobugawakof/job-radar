@@ -159,8 +159,15 @@ class ServerTests(unittest.TestCase):
 
     # ----------------------------------------------------------------- api
     def test_save_and_validation_errors(self):
-        status, st = self.j("POST", "/api/config", {"changes": {"keywords": ["python", "后端"], "remote_only": False}})
-        self.assertEqual((status, st["config"]["keywords"], st["config"]["remote_only"]), (200, ["python", "后端"], False))
+        status, st = self.j("POST", "/api/config", {"changes": {"keywords": ["python", "后端"]}})
+        self.assertEqual((status, st["config"]["keywords"], st["config"]["remote_only"]), (200, ["python", "后端"], True))
+        # remote only is always on: the old switch's key can't be saved, and an old false in the file is ignored
+        self.assertEqual(self.j("POST", "/api/config", {"changes": {"remote_only": False}})[0], 400)
+        from jobradar.config import load
+        raw = cf.read_raw(self.cfg)
+        cf.write(self.cfg, {**raw, "remote_only": False})
+        self.assertTrue(load(self.cfg).remote_only)
+        cf.write(self.cfg, raw)
         self.assertEqual(cf.read_raw(self.cfg)["keywords"], ["python", "后端"])
         status, err = self.j("POST", "/api/config", {"changes": {"apply_daily_cap": -5}})
         self.assertEqual(status, 400)

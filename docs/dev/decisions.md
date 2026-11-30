@@ -81,6 +81,12 @@ undo it by accident.
   session is not moved (the user links their own again).
 - Applications stays on the admin page (everyone's, for oversight).
 
+## Remote only, always (owner's request)
+- The owner only looks for remote work, so the "Remote jobs only" switch is
+  gone and `load()` ignores `remote_only` in config.toml (an old `false` saved
+  by the switch would otherwise stick). `Config(remote_only=False)` in code
+  still works; tests use it to test other stages.
+
 ## Fixed hiring area: Greater China + Southeast Asia (owner's request)
 - The owner removed Regions and "Jobs that don't say where they hire" from the
   dashboard and gave a rule: Chinese posts are local (China / SEA); English

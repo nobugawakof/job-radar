@@ -44,7 +44,7 @@ SECTIONS: list[tuple[str, list[str]]] = [
      ["telegram_bot_token", "telegram_chat_id"]),
     ("Sites to search", ["en", "cn"]),
     ("What you want",
-     ["keywords", "exclude_keywords", "remote_only", "regions", "unknown_location", "chinese_posts_local", "review_expiry_days", "min_salary_usd_month",
+     ["keywords", "exclude_keywords", "regions", "unknown_location", "chinese_posts_local", "review_expiry_days", "min_salary_usd_month",
       "require_salary", "max_posting_age_days", "repost_window_days"]),
     ("Schedule", ["auto_run", "run_interval_hours", "max_messages_per_run"]),
     ("AI (optional)", ["use_ai", "ai_provider", "ai_model", "gemini_api_key", "anthropic_api_key",
@@ -94,11 +94,17 @@ def mask(value: str) -> str:
 
 
 # --------------------------------------------------------------- validation
+# Settings the owner fixed; the dashboard can't change them.
+FIXED = {"remote_only": "Only remote jobs are searched; that can't be changed."}
+
+
 def coerce(key: str, value: Any) -> Any:
     """Validate one dashboard value against the Config field it targets.
     Returns the value to store, or None to remove the key."""
     if key not in _FIELDS:
         raise ConfigError(f"unknown setting {key!r}")
+    if key in FIXED:
+        raise ConfigError(FIXED[key])
     kind = str(_FIELDS[key].type).replace(" ", "")
     label = _LABELS.get(key) or key.replace("_", " ").capitalize()
     if value is None or (isinstance(value, str) and not value.strip() and "None" in kind):

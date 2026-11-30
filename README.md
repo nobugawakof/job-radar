@@ -695,7 +695,7 @@ these stages, in order; a posting must pass all the ones you've configured:
 1. **Keyword** — case-insensitive, variant-aware (`fullstack` also matches
    `full-stack` / `full stack`, `backend` also matches `后端`). At least one
    keyword must match. An empty `keywords` list means "send everything".
-2. **Remote** — with `remote_only = true`, on-site/hybrid roles are dropped;
+2. **Remote** — always on: on-site/hybrid roles are dropped;
    explicit-remote and unknown-arrangement roles pass.
 3. **Region** — the hiring area is fixed to **Greater China** (mainland,
    Hong Kong, Macau, Taiwan) and **Southeast Asia**, plus remote-worldwide
@@ -789,7 +789,7 @@ make it.
 
 ```
 jobradar/
-  config.py          keywords, remote_only, telegram, sources, interval
+  config.py          keywords, telegram, sources, interval
   state.py           the SQLite database (jobradar.db): sent jobs, sources, history,
                      applications, conversations and messages
   classifier.py      recall-first "is this a job posting?"

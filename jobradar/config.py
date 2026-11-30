@@ -34,7 +34,7 @@ class Config:
     # Role categories to always drop, even if they match a keyword (e.g.
     # marketing/sales/growth/design when you only want engineering roles).
     exclude_keywords: list[str] = field(default_factory=list)
-    remote_only: bool = True
+    remote_only: bool = True             # always on for the owner (set in code only; config.toml can't turn it off)
     # Salary filter (approximate). min_salary_usd_month drops postings whose
     # parsed pay is below this many US dollars a month (monthly pay as stated;
     # yearly/daily/hourly pay is converted to a month); require_salary drops
@@ -185,6 +185,9 @@ def load(path: str | os.PathLike[str] | None = None) -> Config:
     if "min_salary_usd_month" not in data and isinstance(data.get("min_salary_usd"), (int, float)) \
             and data["min_salary_usd"] > 0:
         kwargs["min_salary_usd_month"] = int(round(data["min_salary_usd"] / 12))
+    # Only remote jobs are wanted (owner's request): an old `remote_only = false`
+    # saved by the dashboard's former switch is ignored.
+    kwargs.pop("remote_only", None)
     # The dashboard no longer edits regions; an empty list saved by an older
     # version means "no preference", which is now the fixed default area.
     if "regions" in kwargs and not kwargs["regions"]:
