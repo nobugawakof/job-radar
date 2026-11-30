@@ -241,7 +241,7 @@ def build_user_state(ctrl: Controller, user: dict[str, Any]) -> dict[str, Any]:
     return {
         "version": __version__, "me": _public_user(me), "running": ctrl.running,
         "profile_complete": is_complete(mine.get_profile()),
-        "telegram": {"api_ready": bool(c.telegram_api_id and c.telegram_api_hash), "telethon": _has_telethon(),
+        "telegram": {"api_ready": acc.app_credentials(c, ctrl.base_dir, me) is not None, "telethon": _has_telethon(),
                      "linked": acc.has_telegram(c, ctrl.base_dir, me), "login_stage": ctrl.login_for(me["id"]).stage},
         "bot": {"ready": ctrl.service.inbox is not None, "linked": bool(me.get("bot_chat_id")),
                 "waiting_code": me.get("link_code") or ""},
@@ -402,7 +402,7 @@ ROLES: dict[tuple[str, str], str] = {
     ("GET", "/api/applications"): USER, ("GET", "/api/messages"): USER, ("POST", "/api/messages/open"): USER,
     ("POST", "/api/messages/sync"): USER, ("POST", "/api/messages/send"): USER,
     ("POST", "/api/tg/start"): USER, ("POST", "/api/tg/code"): USER, ("POST", "/api/tg/password"): USER,
-    ("POST", "/api/tg/check"): USER, ("POST", "/api/tg/logout"): USER,
+    ("POST", "/api/tg/check"): USER, ("POST", "/api/tg/logout"): USER, ("POST", "/api/tg/app"): USER,
     ("POST", "/api/bot/link"): USER, ("POST", "/api/bot/unlink"): USER,
     ("GET", "/api/file"): USER,
 }
@@ -490,6 +490,7 @@ class Api:
             ("POST", "/api/tg/password"): self.tg_password,
             ("POST", "/api/tg/check"): self.tg_check,
             ("POST", "/api/tg/logout"): self.tg_logout,
+            ("POST", "/api/tg/app"): self.tg_app,
             ("POST", "/api/sources/enable"): self.source_enable,
         }
 
@@ -783,13 +784,24 @@ class Api:
 
     # --------------------------------------------------- telegram account
     def _account(self) -> dict[str, str]:
-        c = self.ctrl.config
-        _require(c.telegram_api_id and c.telegram_api_hash,
-                 "Save your API ID and API hash from my.telegram.org first." if self.admin else
-                 "The administrator hasn't set up Telegram access yet. Ask them to add the Telegram API ID and hash.")
-        path = acc.session_path(c, self.ctrl.base_dir, self.user or {"id": 1})
+        c, user = self.ctrl.config, self.user or {"id": 1}
+        creds = acc.app_credentials(c, self.ctrl.base_dir, user)
+        _require(creds, "Enter your API ID and API hash from my.telegram.org first.")
+        path = acc.session_path(c, self.ctrl.base_dir, user)
         path.parent.mkdir(parents=True, exist_ok=True)
-        return {"api_id": str(c.telegram_api_id), "api_hash": str(c.telegram_api_hash), "session_path": str(path)}
+        return {"api_id": creds[0], "api_hash": creds[1], "session_path": str(path)}
+
+    def tg_app(self, body: dict[str, Any]) -> dict[str, Any]:
+        """A user's own Telegram API ID/hash (from my.telegram.org)."""
+        _require(not self.admin, "Only users link Telegram accounts.")
+        api_id = str(body.get("api_id") or "").strip()
+        api_hash = str(body.get("api_hash") or "").strip().lower()
+        _require(api_id.isdigit() and len(api_id) <= 12, "The API ID is a number, e.g. 1234567.")
+        _require(len(api_hash) == 32 and all(ch in "0123456789abcdef" for ch in api_hash),
+                 "The API hash is 32 letters and digits, e.g. 0123456789abcdef0123456789abcdef.")
+        acc.save_app_credentials(self.ctrl.base_dir, self.user, api_id, api_hash)
+        log.info("a user saved their Telegram API ID/hash")
+        return self._state()
 
     def _login(self, fn: Callable[[], dict[str, Any]]) -> dict[str, Any]:
         try:
@@ -1069,11 +1081,12 @@ class Api:
         c = self.ctrl.config
         path = acc.session_path(c, self.ctrl.base_dir, u)
         if acc.session_file(path).exists():
+            creds = acc.app_credentials(c, self.ctrl.base_dir, u) or ("", "")
             try:      # end the Telegram login too, not just forget it
-                TelegramLogin.logout(api_id=str(c.telegram_api_id or ""), api_hash=str(c.telegram_api_hash or ""),
-                                     session_path=str(path))
+                TelegramLogin.logout(api_id=creds[0], api_hash=creds[1], session_path=str(path))
             except LoginError:
                 acc.session_file(path).unlink(missing_ok=True)
+        acc.app_file(self.ctrl.base_dir, u).unlink(missing_ok=True)
         shutil.rmtree(self.ctrl.base_dir / "resumes" / acc.resume_owner(u), ignore_errors=True)
         self.ctrl.service.state.user_delete(u["id"])
         self.ctrl.logins.pop(int(u["id"]), None)

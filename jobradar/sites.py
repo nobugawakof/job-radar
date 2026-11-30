@@ -134,7 +134,7 @@ def describe(raw: str) -> dict[str, Any]:
     """What Job Radar will do with one link, for the dashboard's list."""
     sources, problem = _resolve_text(raw, quiet=True)
     out: dict[str, Any] = {"input": str(raw).strip(), "ok": bool(sources), "kind": "", "detail": problem,
-                           "names": [s["name"] for s in sources], "needs": ""}
+                           "names": [s["name"] for s in sources]}
     if not sources:
         out["kind"] = "Can't be read"
         return out
@@ -143,7 +143,7 @@ def describe(raw: str) -> dict[str, Any]:
     if typ == "hn":
         out.update(kind="Hacker News", detail="The monthly “Who is hiring?” thread.")
     elif typ == "telegram":
-        out.update(kind="Telegram channel", detail="@" + s["channel"], needs="telegram_login")
+        out.update(kind="Telegram channel", detail="@" + s["channel"])
     elif typ == "twitter":
         out.update(kind="X (Twitter)", detail="Needs a paid X API key (x_bearer_token in config.toml).")
     elif typ == "bluesky":

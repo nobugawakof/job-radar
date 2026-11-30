@@ -77,9 +77,8 @@ Your browser opens the dashboard. Set it up in three steps:
    (and choose how often: every 1–24 hours).
 
 Optional tabs: **AI** (paste a free Gemini key, then click **Test**) and
-**Auto-apply** (the mode, limits and résumé settings for everyone, and the
-Telegram API ID/hash users need to link their accounts). **Applications** and
-**Activity** show what happened and why.
+**Auto-apply** (the mode). **Applications** and **Activity** show what happened
+and why.
 
 The dashboard shows only the settings you need. Less common ones are set in
 `config.toml` and keep their values: applications per day (`apply_daily_cap`),
@@ -167,15 +166,17 @@ Telegram account, job alerts, applications and conversations.
   everyone's applications, and the **Users** page. It has no Profile or
   Messages, and the administrator doesn't apply for jobs. To job-hunt
   yourself, create a general account on `/` like everyone else.
-- The administrator's Telegram login (Auto-apply → Telegram access) only reads
-  public Telegram job channels; a spare account is fine.
+- The administrator has no Telegram login: public job channels are read
+  through Telegram's public web preview, and each user links their own account.
 
 **Users sign up themselves** (**Create account** on the login page) and are
 logged in at once. A user only sees:
 - **Profile**: the facts their résumé is made from;
 - **My Telegram**:
-  1. link their own Telegram account (phone → code; the administrator must
-     have entered the Telegram API ID/hash);
+  1. link their own Telegram account: their own **API ID** and **API hash**
+     (free, from <https://my.telegram.org> → *API development tools*), then
+     phone → code. The API ID/hash are kept next to their login file on the
+     server (`sessions/user-<id>.app.json`), never in the database;
   2. link their alerts chat: **Link my bot chat** opens the Job Radar bot and
      sends `/start CODE`;
   3. see whether auto-apply is on for them;
@@ -238,9 +239,8 @@ the dashboard manages them all.
 **Backup and restore:** on the **Backup** tab (administrator page),
 **Download backup** saves the settings and keys and the database (accounts,
 profiles, applications, messages, history) as one `.zip`; résumé PDFs are made
-again from the profiles. Tick the box to include the channel-reading Telegram
-login, but only when moving to another computer. Users' own Telegram logins
-aren't included (status.md A2); they link them again. **Restore from a
+again from the profiles. Users' Telegram logins aren't included (status.md
+A2); they link them again. **Restore from a
 backup…** puts it back; the files it replaces are moved to a
 `before-restore-<time>` folder, never deleted. Without the dashboard:
 
@@ -336,13 +336,15 @@ cn = [
 ]
 ```
 
-**Telegram job channels:** add `t.me/<channel>` (or `@channel`) to either
-list. With your own Telegram account logged in, the same login auto-apply
-uses (dashboard → Auto-apply → Your Telegram account), Job Radar reads any
-*public* channel's recent posts without joining it. Without that login, it can
-only read channels your bot has been added to. Your bot's messages are read
-by a single background "inbox" that remembers its place, so nothing is read
-twice or missed when many arrive.
+**Telegram job channels:** add `t.me/<channel>` (or `@channel`) under
+**Sources**. Public channels are read through Telegram's public web preview
+(`https://t.me/s/<channel>`, the page anyone can open in a browser), so no
+Telegram login is needed; Job Radar reads up to about 100 recent posts per
+check. A channel whose owner turned the preview off, or a private one, can
+only be read if your bot is added to it (as an admin). Your bot's messages
+are read by a single background "inbox" that remembers its place, so nothing
+is read twice or missed when many arrive. (An older setup with a Telegram
+login in `telegram_session_path` still reads channels through it.)
 
 Job Radar recognises common domains (Hacker News, WeWorkRemotely, V2EX, Ruby
 China, Reddit `/r/<sub>`, X/Twitter, Bluesky) and maps them to the correct
@@ -367,7 +369,7 @@ add `[[sources]]` blocks — they're used *in addition to* `en`/`cn`:
 | `rss` | A | `url` | Any RSS/Atom feed |
 | `reddit` | A | `subreddit`, `listing` | Set `reddit_client_id` / `reddit_client_secret` in config |
 | `twitter` (`x`) | A | `query` | Set `x_bearer_token` in config — **requires a paid X API plan** |
-| `telegram` | A | `channel` | Or just list `t.me/<channel>` / `@channel` in `en`/`cn`. Reads any public channel through your logged-in Telegram account (see Auto-apply); without it, only channels your bot was added to |
+| `telegram` | A | `channel` | Or just add `t.me/<channel>` / `@channel` under Sources. Reads public channels through the web preview (no login); otherwise only channels your bot was added to |
 | `scrape` | B | `url`, `block_pattern` | Best-effort HTML; expected to break |
 
 ### Chinese (and other non-English) jobs
@@ -487,13 +489,13 @@ delivered posting ─▶ names a contact? ─▶ passes apply gates? ─▶ AI f
    application uses the fixed template, `apply_template_zh` / `apply_template`.)
 3. **Telegram account** (for Telegram contacts). A bot can't message people who
    never started it, so each user links their own account under **My
-   Telegram**. The administrator enters the API ID/hash once. On the server,
-   install Telethon:
+   Telegram** (their own API ID/hash from <https://my.telegram.org>, then
+   phone → code). On the server, install Telethon:
    ```bash
    pip install telethon
    ```
-   Get `telegram_api_id` / `telegram_api_hash` at <https://my.telegram.org> →
-   *API development tools*, enter them in the dashboard (or `config.toml`), then log in there, or run once:
+   Command line, for a single-user setup: put `telegram_api_id` /
+   `telegram_api_hash` in `config.toml` and run once:
    ```bash
    python3 -m jobradar.cli telegram-login
    ```

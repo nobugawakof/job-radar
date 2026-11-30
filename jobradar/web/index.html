@@ -418,6 +418,10 @@ input[type=password] { width: 100%; }
         <h3>1. Your Telegram account</h3>
         <div id="mtg-status"></div>
         <div id="mtg-flow" class="stack">
+          <div class="grid2" id="mtg-app-row">
+            <div class="field"><label for="mtg-api-id">API ID <span class="muted small">(<a href="https://my.telegram.org" target="_blank" rel="noopener">my.telegram.org</a> → API development tools)</span></label><input id="mtg-api-id" type="text" inputmode="numeric" autocomplete="off"></div>
+            <div class="field"><label for="mtg-api-hash">API hash</label><input id="mtg-api-hash" type="password" autocomplete="off" spellcheck="false"></div>
+          </div>
           <div class="field" id="mtg-phone-row"><label for="mtg-phone">Phone number</label><input id="mtg-phone" type="tel" placeholder="+60123456789" autocomplete="tel"></div>
           <div class="field hidden" id="mtg-code-row"><label for="mtg-code">Code Telegram sent you</label><input id="mtg-code" type="text" inputmode="numeric" autocomplete="one-time-code"></div>
           <div class="field hidden" id="mtg-pw-row"><label for="mtg-pw">Two-step verification password</label><input id="mtg-pw" type="password"></div>
@@ -550,25 +554,6 @@ input[type=password] { width: 100%; }
         <div class="note" id="mode-note"></div>
       </div>
 
-      <div class="card stack" id="tg-account">
-        <div class="card-head"><h3>Telegram access</h3><span id="tga-status"></span></div>
-        <p class="muted small">API ID and hash from <a href="https://my.telegram.org" target="_blank" rel="noopener">my.telegram.org</a>. The login below reads public channels.</p>
-        <div class="note warn hidden" id="telethon-missing">Telegram login needs an extra package. In a terminal, run <code>pip install telethon</code>, then restart Job Radar. (The Windows <code>.exe</code> already includes it.)</div>
-        <div class="grid2">
-          <div class="field"><label for="tg-id">API ID</label><input id="tg-id" type="text" inputmode="numeric" data-k="telegram_api_id"></div>
-          <div class="field"><label for="tg-hash">API hash</label><input id="tg-hash" type="password" autocomplete="off" data-k="telegram_api_hash" data-secret></div>
-        </div>
-        <div id="tga-login" class="stack">
-          <div class="field"><label for="tg-phone">Phone number</label>
-            <div class="row"><input id="tg-phone" type="tel" placeholder="+60123456789" style="flex:1;min-width:12rem"><button class="btn primary" id="tg-send" type="button">Send login code</button></div></div>
-          <div class="field hidden" id="tg-code-row"><label for="tg-code">Code from Telegram</label>
-            <div class="row"><input id="tg-code" type="text" inputmode="numeric" autocomplete="one-time-code" style="flex:1;min-width:8rem"><button class="btn primary" id="tg-code-btn" type="button">Log in</button></div></div>
-          <div class="field hidden" id="tg-pw-row"><label for="tg-pw">Two-step verification password</label>
-            <div class="row"><input id="tg-pw" type="password" style="flex:1;min-width:10rem"><button class="btn primary" id="tg-pw-btn" type="button">Log in</button></div></div>
-        </div>
-        <div id="tga-done" class="row hidden"><button class="btn" id="tg-check" type="button">Check login</button><button class="btn danger" id="tg-logout" type="button">Log out</button></div>
-      </div>
-
     </section>
 
     <!-- ============================================================ MESSAGES -->
@@ -606,7 +591,6 @@ input[type=password] { width: 100%; }
     <section class="view hidden" data-view="backup">
       <div class="view-head"><h2>Backup</h2></div>
       <div class="card stack">
-        <label class="row small"><input type="checkbox" id="backup-login"> Include the Telegram login</label>
         <div class="row">
           <a class="btn" id="backup-link" href="/api/backup?login=0" download>Download backup</a>
           <label class="btn" for="restore-file">Restore from a backup…</label>
@@ -825,13 +809,10 @@ function srcStatus(names) {
 function renderSites(force) {
   if (force || !("en" in dirty || "cn" in dirty)) srcList = (S.search_list || []).slice();
   const saved = new Set((S.search_list || []).map((x) => x.input));
-  const loggedIn = !!(S.apply && S.apply.telegram_session);
   $("#src-list").innerHTML = srcList.map((x, i) => {
     const status = !x.ok ? "" : saved.has(x.input) ? srcStatus(x.names) : `<span class="tag info">saving…</span>`;
-    const need = x.ok && x.needs === "telegram_login" && !loggedIn
-      ? `<div class="small" style="color:var(--warn)">Needs the Telegram login (Auto-apply tab).</div>` : "";
     return `<div class="src-row${x.ok ? "" : " src-bad"}"><div class="src-main"><div class="src-head"><b>${esc(x.kind)}</b>${status}</div>`
-      + `<span class="mono small src-url">${esc(x.input)}</span>${x.ok ? "" : `<span class="small muted">${esc(x.detail)}</span>`}${need}</div>`
+      + `<span class="mono small src-url">${esc(x.input)}</span>${x.ok ? "" : `<span class="small muted">${esc(x.detail)}</span>`}</div>`
       + `<button class="btn small" type="button" data-src-remove="${i}">Remove</button></div>`;
   }).join("");
   $("#src-list").classList.toggle("hidden", !srcList.length);
@@ -958,16 +939,6 @@ function renderApply() {
   $("#nav-messages").innerHTML = S.unread_messages ? '<span class="tag info">' + S.unread_messages + "</span>" : "";
   $("#nav-review").innerHTML = S.review.pending ? '<span class="tag warn">' + S.review.pending + "</span>" : "";
   $("#nav-apply").innerHTML = mode === "auto" ? `<span class="tag ok">on</span>` : mode === "dry_run" ? `<span class="tag info">dry run</span>` : "";
-  // Telegram account
-  $("#telethon-missing").classList.toggle("hidden", S.apply.telethon);
-  const logged = S.apply.telegram_session;
-  $("#tga-status").innerHTML = logged ? `<span class="tag ok">Logged in</span>` : `<span class="tag">Not logged in</span>`;
-  $("#tga-login").classList.toggle("hidden", logged);
-  $("#tga-done").classList.toggle("hidden", !logged);
-  const ph = $("#tg-phone"); if (ph !== document.activeElement && !ph.value) ph.value = S.config.telegram_phone || "";
-  const stage = S.apply.login_stage;
-  $("#tg-code-row").classList.toggle("hidden", stage !== "code");
-  $("#tg-pw-row").classList.toggle("hidden", stage !== "password");
 }
 $$("#mode-seg button").forEach((b) => b.addEventListener("click", async () => {
   const m = b.dataset.mode;
@@ -978,35 +949,6 @@ $$("#mode-seg button").forEach((b) => b.addEventListener("click", async () => {
   try { await saveNow({ apply_mode: m }, true); toast(m === "off" ? "Auto-apply is off." : m === "dry_run" ? "Dry run is on." : "Auto-apply is on."); }
   catch (e) { toast(e.message, "bad"); }
 }));
-async function saveAccountFirst() {
-  for (const k of ["telegram_api_id", "telegram_api_hash"]) if (k in dirty) queued.add(k);
-  await flushSettings();
-}
-$("#tg-send").addEventListener("click", (e) => busy(e.currentTarget, async () => {
-  await saveAccountFirst();
-  const r = await api("POST", "/api/tg/start", { phone: $("#tg-phone").value });
-  S = await api("GET", "/api/state"); render();
-  if (r.stage === "done") toast(`Logged in${r.username ? " as " + r.username : ""}.`);
-  else { toast("Code sent. Check Telegram (the message comes from “Telegram”)."); $("#tg-code").focus(); }
-}));
-$("#tg-code-btn").addEventListener("click", (e) => busy(e.currentTarget, async () => {
-  const r = await api("POST", "/api/tg/code", { code: $("#tg-code").value });
-  S = await api("GET", "/api/state"); render();
-  if (r.stage === "password") { toast("Enter your two-step verification password."); $("#tg-pw").focus(); }
-  else toast(`Logged in${r.username ? " as " + r.username : ""}.`);
-}));
-$("#tg-pw-btn").addEventListener("click", (e) => busy(e.currentTarget, async () => {
-  const r = await api("POST", "/api/tg/password", { password: $("#tg-pw").value });
-  $("#tg-pw").value = ""; S = await api("GET", "/api/state"); render(); toast(`Logged in${r.username ? " as " + r.username : ""}.`);
-}));
-$("#tg-check").addEventListener("click", (e) => busy(e.currentTarget, async () => {
-  const r = await api("POST", "/api/tg/check", {});
-  toast(r.logged_in ? `Logged in as ${r.username || r.name}.` : "The saved session isn't logged in any more. Log in again.", r.logged_in ? "ok" : "bad");
-}));
-$("#tg-logout").addEventListener("click", async (e) => {
-  if (!await confirmBox("Log out your Telegram account?", "Job Radar will stop sending applications over Telegram until you log in again.")) return;
-  busy(e.currentTarget, async () => { S = await api("POST", "/api/tg/logout", {}); render(); toast("Logged out."); });
-});
 
 // -------------------------------------------------------------- messages
 let convs = [], openConv = null, msgLoggedIn = false;
@@ -1282,10 +1224,11 @@ function renderUser() {
   $("#nav-messages").textContent = S.unread_messages || "";
   $("#nav-profile").textContent = S.profile_complete ? "" : "!";
   const t = S.telegram;
-  $("#mtg-status").innerHTML = !t.api_ready ? `<div class="note warn">The administrator hasn't set up Telegram access yet, so accounts can't be linked for now.</div>`
-    : t.linked ? `<div class="row"><span class="tag ok">✓ Linked</span><button class="btn small" type="button" id="mtg-logout">Log out of Telegram</button></div>`
-    : `<div class="note">Not linked. Enter your phone number; Telegram sends you a code.</div>`;
-  $("#mtg-flow").classList.toggle("hidden", !t.api_ready || t.linked);
+  $("#mtg-status").innerHTML = !t.telethon ? `<div class="note warn">The server is missing the Telegram package (telethon).</div>`
+    : t.linked ? `<div class="row"><span class="tag ok">✓ Linked</span><button class="btn small" type="button" id="mtg-logout">Log out of Telegram</button></div>` : "";
+  $("#mtg-flow").classList.toggle("hidden", !t.telethon || t.linked);
+  $("#mtg-app-row").classList.toggle("hidden", mtgAt !== "phone");
+  for (const id of ["#mtg-api-id", "#mtg-api-hash"]) $(id).placeholder = t.api_ready ? "Saved" : "";
   $("#mtg-logout")?.addEventListener("click", (e) => busy(e.currentTarget, async () => {
     if (!await confirmBox("Log out of Telegram?", "Job Radar stops sending applications from your account and reading replies.")) return;
     S = await api("POST", "/api/tg/logout", {}); mtgStage("phone"); renderUser(); toast("Logged out of Telegram.");
@@ -1311,9 +1254,15 @@ function mtgStage(st) {
   $("#mtg-phone-row").classList.toggle("hidden", st !== "phone");
   $("#mtg-code-row").classList.toggle("hidden", st !== "code");
   $("#mtg-pw-row").classList.toggle("hidden", st !== "password");
+  $("#mtg-app-row").classList.toggle("hidden", st !== "phone");
   $("#mtg-next").textContent = st === "phone" ? "Send code" : st === "code" ? "Confirm code" : "Confirm password";
 }
 $("#mtg-next").addEventListener("click", (e) => busy(e.currentTarget, async () => {
+  const apiId = $("#mtg-api-id").value.trim(), apiHash = $("#mtg-api-hash").value.trim();
+  if (mtgAt === "phone" && (apiId || apiHash || !S.telegram.api_ready)) {     // blank = keep the saved ones
+    S = await api("POST", "/api/tg/app", { api_id: apiId, api_hash: apiHash });
+    $("#mtg-api-id").value = ""; $("#mtg-api-hash").value = ""; renderUser();
+  }
   const r = mtgAt === "phone" ? await api("POST", "/api/tg/start", { phone: $("#mtg-phone").value.trim() })
     : mtgAt === "code" ? await api("POST", "/api/tg/code", { code: $("#mtg-code").value.trim() })
     : await api("POST", "/api/tg/password", { password: $("#mtg-pw").value });
@@ -1407,7 +1356,7 @@ async function pollLogs() {
 }
 
 // ---------------------------------------------------------------- backup
-$("#backup-login").addEventListener("change", (e) => { $("#backup-link").href = "/api/backup?login=" + (e.target.checked ? "1" : "0"); });
+
 $("#restore-file").addEventListener("change", async (e) => {
   const file = e.target.files[0]; e.target.value = "";
   if (!file) return;

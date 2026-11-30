@@ -81,6 +81,25 @@ undo it by accident.
   session is not moved (the user links their own again).
 - Applications stays on the admin page (everyone's, for oversight).
 
+## Telegram is a user thing, not the admin's (owner's request)
+- The admin page's "Telegram access" card (API ID/hash + the admin's own
+  login, used only to read channels) is gone, and so is the backup's "include
+  the Telegram login" box.
+- Public channels: `collectors/telegram.py` reads `https://t.me/s/<name>`
+  (stdlib `HTMLParser`, up to `PREVIEW_PAGES` pages via `?before=`), after an
+  old server login if one still exists and before the bot inbox. No preview
+  (private / turned off) → bot posts, else a clear error. Source rows no
+  longer warn about a login.
+- API ID/hash: the owner chose "each user enters their own" over one server
+  value. Stored per user in `sessions/user-<id>.app.json` (0600, next to the
+  session file; secrets stay out of the DB). `accounts.app_credentials` falls
+  back to config.toml's values for older setups; `user_config` injects them.
+  `POST /api/tg/app` (user role; the admin is refused) validates a numeric ID
+  and a 32-hex hash. The My Telegram form keeps the two fields visible until
+  linked ("Saved" placeholder; blank keeps the saved values) so a wrong hash
+  can be fixed. Deleting a user logs out with their own credentials and
+  removes the file.
+
 ## Fit bar 90, judged before tailoring (owner's request)
 - The owner worried the AI would tailor the résumé until it scored 80+, so
   every recommended job would be applied to. It doesn't: `Applier.run` calls

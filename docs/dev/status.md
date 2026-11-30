@@ -22,6 +22,8 @@ come from the audit the owner works through one item at a time; keep them.
   (the on-page addresses/QR card was removed at the owner's request).
 - Bot tab renamed "Scrape bot settings"; automatic checks moved there from Overview.
 - Backup & restore moved from Overview to its own Backup tab (admin only).
+- Telegram on the user side: each user's own API ID/hash on My Telegram; public channels read through the
+  t.me/s web preview (no admin login); the admin page has no Telegram card.
 - Remote jobs only, always (the switch is gone). Every tab cut to its inputs and results. Auto-apply tab: Mode + Telegram access (2-3 pages, Letter, Chinese fixed). Fit bar 90+, scored on the
   untailored profile before any résumé is made.
 - Hiring area fixed to Greater China + Southeast Asia (Chinese posts kept, unclear English posts to
@@ -42,7 +44,7 @@ come from the audit the owner works through one item at a time; keep them.
 | # | Item |
 |---|---|
 | V1 | Telegram bot: sending jobs, "Find my chat", review buttons |
-| V2 | Telegram account: login, applying, reading channels, **conversation sync and replies** |
+| V2 | Telegram account: login (each user's own API ID/hash), applying, **conversation sync and replies**; **reading public channels through the t.me/s web preview** |
 | V3 | Gemini and Claude calls, including Chinese drafts, **résumé tailoring and résumé import**, and **the final match check (how strict it is on real posts)** |
 | V4 | SMTP email |
 | V5 | Live sites (HN, WeWorkRemotely, Reddit, V2EX, Ruby China, Bluesky; Bluesky search may need a login) |

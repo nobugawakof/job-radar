@@ -16,20 +16,20 @@ from jobradar.web import app as web
 class DescribeTests(unittest.TestCase):
     def test_kinds(self):
         cases = {
-            "https://t.me/webjobs_Ari": ("Telegram channel", ["tg-webjobs_ari"], "telegram_login"),
-            "@remote_jobs": ("Telegram channel", ["tg-remote_jobs"], "telegram_login"),
-            "https://v2ex.com/go/jobs": ("V2EX", ["v2ex-jobs"], ""),
-            "v2ex.com": ("V2EX", ["v2ex-jobs", "v2ex-remote"], ""),
-            "https://www.reddit.com/r/forhire": ("Reddit", ["reddit-forhire"], ""),
-            "news.ycombinator.com": ("Hacker News", ["hackernews"], ""),
-            "https://remoteok.com/remote-dev-jobs.rss": ("Feed", ["remoteok-com"], ""),
-            "https://example.com/careers": ("Web page", ["example-com"], ""),
+            "https://t.me/webjobs_Ari": ("Telegram channel", ["tg-webjobs_ari"]),
+            "@remote_jobs": ("Telegram channel", ["tg-remote_jobs"]),
+            "https://v2ex.com/go/jobs": ("V2EX", ["v2ex-jobs"]),
+            "v2ex.com": ("V2EX", ["v2ex-jobs", "v2ex-remote"]),
+            "https://www.reddit.com/r/forhire": ("Reddit", ["reddit-forhire"]),
+            "news.ycombinator.com": ("Hacker News", ["hackernews"]),
+            "https://remoteok.com/remote-dev-jobs.rss": ("Feed", ["remoteok-com"]),
+            "https://example.com/careers": ("Web page", ["example-com"]),
         }
-        for link, (kind, names, needs) in cases.items():
+        for link, (kind, names) in cases.items():
             with self.subTest(link=link):
                 d = describe(link)
                 self.assertTrue(d["ok"])
-                self.assertEqual((d["kind"], d["names"], d["needs"]), (kind, names, needs))
+                self.assertEqual((d["kind"], d["names"]), (kind, names))
                 self.assertEqual([s["name"] for s in resolve([link])], names)   # the same as a check reads
 
     def test_unreadable_links_say_why(self):

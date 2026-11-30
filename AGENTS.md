@@ -37,8 +37,10 @@ match to the owner's Telegram bot chat. Optional extras:
   management only: no Profile or Messages, and the admin never applies or
   syncs conversations. Pre-account personal data under user 1 can be moved to
   a general user from the Users page (`/api/users/adopt`). Users get their own
-  profile, Telegram login, alerts chat, applications and messages; settings
-  stay admin-only.
+  profile, Telegram login (with their own API ID/hash in
+  `sessions/user-<id>.app.json`, `accounts.app_credentials`), alerts chat,
+  applications and messages; settings stay admin-only. The admin has no
+  Telegram login: public channels are read via the t.me/s web preview.
 
 ## Hard rules
 

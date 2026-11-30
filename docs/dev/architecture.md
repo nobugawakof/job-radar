@@ -35,7 +35,7 @@ Service.run (service.py)  ── takes the cross-process run lock (one check at 
 | `backup.py` | One-zip backup and restore (SQLite online backup API). Replaced files go to `before-restore-<time>/` |
 | `tgclient.py` | `LoopThread` (private asyncio loop, hard timeouts), `make_client`, `ACCOUNT_LOCK` |
 | `redact.py` | Strips secrets from text, for logs and the dashboard |
-| `collectors/` | One class per source type. `registry.py` maps a type name to its class. `telegram.py` reads public channels via the account, otherwise the bot inbox |
+| `collectors/` | One class per source type. `registry.py` maps a type name to its class. `telegram.py` reads public channels via an old server login if one exists, else the public web preview (t.me/s, `_PreviewParser`), else the bot inbox |
 | `delivery/inbox.py` | The only reader of the bot's `getUpdates`. Confirms updates and persists the offset (B5) |
 | `delivery/review.py` | The batched ✅/❌ review prompt in Telegram |
 | `apply/contacts.py` | Finds the explicit application contact (Telegram handle or email) |

@@ -281,6 +281,31 @@ class AdminTests(Server):
         self.assertEqual(self.call("POST", "/api/auth/login", {"username": "dan", "password": "brandnew99"})[0], 200)
 
 
+class OwnTelegramAppTests(Server):
+    def test_each_user_enters_their_own_api_id_and_hash(self):
+        cookie = self.signup("lin")
+        uid = self.state.user_by_name("lin")["id"]
+        bad = [{"api_id": "abc", "api_hash": "0" * 32}, {"api_id": "123", "api_hash": "short"}]
+        for body in bad:
+            self.assertEqual(self.call("POST", "/api/tg/app", body, cookie=cookie)[0], 400)
+        status, st, _ = self.call("POST", "/api/tg/app", {"api_id": "1234567", "api_hash": "AB" * 16}, cookie=cookie)
+        self.assertEqual(status, 200, st)
+        self.assertTrue(st["telegram"]["api_ready"])
+        self.assertNotIn("abab", json.dumps(st))                 # the hash is never sent back
+        user = self.state.user_get(uid)
+        f = acc.app_file(self.dir, user)
+        self.assertEqual(json.loads(f.read_text()), {"api_id": "1234567", "api_hash": "ab" * 16})
+        self.assertNotIn("ab" * 16, json.dumps(self.state.users()))       # not in the database
+        ucfg = acc.user_config(Config(), self.dir, user)
+        self.assertEqual((ucfg.telegram_api_id, ucfg.telegram_api_hash), ("1234567", "ab" * 16))
+        # the administrator doesn't link a Telegram account
+        self.assertEqual(self.call("POST", "/api/tg/app", {"api_id": "1", "api_hash": "ab" * 16},
+                                   cookie=self.admin)[0], 400)
+        # deleting the user removes their credentials file too
+        self.call("POST", "/api/users/delete", {"id": uid}, cookie=self.admin)
+        self.assertFalse(f.exists())
+
+
 class AdminDataMoveTests(Server):
     def test_move_the_admins_own_data_to_a_user(self):
         st = self.state
