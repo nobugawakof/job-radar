@@ -5,7 +5,9 @@ Standard library only.
   password itself) and compared in constant time.
 * A login gives the browser a random session token in an HttpOnly cookie; the
   database keeps only its SHA-256, so a copied database can't log anyone in.
-* "kof311" is the administrator. That name can't be taken through sign-up.
+* "admin" is the administrator, who logs in on its own page (/admin). That
+  name (and a few like it) can't be taken through sign-up; every other name
+  is a general user.
 * Repeated failed logins from one address or for one name are slowed down.
 """
 
@@ -19,8 +21,8 @@ import secrets
 import threading
 import time
 
-ADMIN_USERNAME = "kof311"
-RESERVED = {ADMIN_USERNAME, "admin", "administrator", "root", "system", "jobradar"}
+ADMIN_USERNAME = "admin"
+RESERVED = {ADMIN_USERNAME, "administrator", "root", "system", "jobradar"}
 SESSION_DAYS = 30
 _ITERATIONS = 240_000
 _NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{2,31}$")

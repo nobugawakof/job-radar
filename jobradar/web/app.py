@@ -898,7 +898,14 @@ class Api:
         keys = (f"ip:{self.client_ip}", f"name:{name.lower()}")
         wait = max(self.ctrl.throttle.wait(k) for k in keys)
         _require(not wait, f"Too many attempts. Try again in {int(wait) + 1} seconds.", 429)
+        area = str(body.get("area") or "user")
         u = self.ctrl.service.state.user_by_name(name) if name else None
+        # Two separate entrances: the administrator only on /admin, everyone else only on /.
+        if area == "admin" and not (u and acc.is_admin(u)):
+            raise ApiError(f"Only the administrator ({auth.ADMIN_USERNAME}) logs in here. Everyone else uses the "
+                           "main page.", 403)
+        if area != "admin" and u and acc.is_admin(u):
+            raise ApiError("This is the administrator account: log in on the administrator page (/admin).", 403)
         if u and acc.is_admin(u) and not u.get("password_hash"):
             return self._claim_admin(u, password, str(body.get("confirm") or ""))
         if not u or not auth.verify_password(password, u.get("password_hash") or ""):
@@ -912,7 +919,7 @@ class Api:
         return self._session(u)
 
     def _claim_admin(self, u: dict[str, Any], password: str, confirm: str) -> dict[str, Any]:
-        """The administrator has no password yet: the first login as kof311
+        """The administrator has no password yet: the first login as admin
         chooses it (typed twice), from any computer. Afterwards it's a normal
         login; on the server, `jobradar admin-password` resets it."""
         try:
@@ -925,7 +932,7 @@ class Api:
         st = self.ctrl.service.state
         st.user_update(u["id"], password_hash=auth.hash_password(password))
         st.sessions_delete_for(u["id"])
-        log.warning("the administrator password was set by the first kof311 login (from %s)", self.client_ip)
+        log.warning("the administrator password was set by the first admin login (from %s)", self.client_ip)
         return {**self._session(st.user_get(u["id"])), "claimed": True}
 
     @staticmethod
@@ -1183,8 +1190,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
         if not self._host_ok():
             return self._error(403, "Open the dashboard at http://127.0.0.1 (the link Job Radar printed).")
         url = urllib.parse.urlparse(self.path)
-        if method == "GET" and url.path == "/":
-            return self._index(url)
+        if method == "GET" and url.path in ("/", "/admin", "/admin/"):
+            return self._index(url)        # one page; it shows the user or the administrator side by its path
         if method == "GET" and url.path == "/favicon.svg":
             return self._send(200, _FAVICON, "image/svg+xml")
         if not url.path.startswith("/api/"):
@@ -1351,7 +1358,8 @@ def main(config_path: str, *, host: str | None = None, port: int | None = None,
     port_ = server.server_address[1]
     shown = "" if port_ == 80 else f":{port_}"
     url = f"http://127.0.0.1{shown}/"
-    print("\n  Job Radar dashboard:  " + url, flush=True)
+    print("\n  Job Radar:            " + url, flush=True)
+    print("  Administrator page:   " + url + "admin", flush=True)
     print("  Keep this window open — closing it stops Job Radar.\n", flush=True)
     if server.ctrl.network.get("wanted_port") == DEFAULT_PORT and port_ != DEFAULT_PORT:
         print(f"  Port 80 is taken by another program (IIS, if installed), so the dashboard is on port {port_}.\n"
@@ -1371,7 +1379,7 @@ def main(config_path: str, *, host: str | None = None, port: int | None = None,
         print("\n  Anyone who can reach this page can sign up; people log in with their account.\n")
     admin = server.ctrl.service.state.user_get(1)
     if admin and not admin.get("password_hash"):
-        print("  The administrator (kof311) has no password yet: log in as kof311 from any device,\n"
+        print(f"  The administrator has no password yet: open {url}admin, log in as \"admin\",\n"
               "  and the password you type (twice) becomes the administrator password.\n", flush=True)
     if not path.exists():
         log.info("no config file yet at %s — it will be created when you save settings", path)

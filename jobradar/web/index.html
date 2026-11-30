@@ -268,7 +268,7 @@ input[type=password] { width: 100%; }
 <body class="signed-out">
 <div class="auth-wrap">
   <div class="card stack auth-card">
-    <div class="brand"><svg viewBox="0 0 32 32" aria-hidden="true" width="26" height="26"><circle cx="16" cy="16" r="15" fill="var(--accent)"/><circle cx="16" cy="16" r="9" fill="none" stroke="#fff" stroke-width="2.5"/><circle cx="16" cy="16" r="3" fill="#fff"/></svg> Job Radar</div>
+    <div class="brand"><svg viewBox="0 0 32 32" aria-hidden="true" width="26" height="26"><circle cx="16" cy="16" r="15" fill="var(--accent)"/><circle cx="16" cy="16" r="9" fill="none" stroke="#fff" stroke-width="2.5"/><circle cx="16" cy="16" r="3" fill="#fff"/></svg> Job Radar<span class="tag info admin-only-label hidden">Administrator</span></div>
     <div class="auth-tabs" role="group" aria-label="Log in or create an account">
       <button type="button" data-auth="login" aria-pressed="true">Log in</button><button type="button" data-auth="signup" aria-pressed="false">Create account</button>
     </div>
@@ -276,7 +276,7 @@ input[type=password] { width: 100%; }
       <div class="field"><label for="auth-user">Username</label><input id="auth-user" type="text" autocomplete="username" required></div>
       <div class="field"><label for="auth-pass">Password</label><input id="auth-pass" type="password" autocomplete="current-password" required></div>
       <div class="field hidden" id="auth-pass2-row"><label for="auth-pass2">Password again</label><input id="auth-pass2" type="password" autocomplete="new-password"></div>
-      <div class="note small hidden" id="auth-claim">Administrator? <b>kof311</b> has no password yet: on <button class="linkbtn" type="button" id="auth-claim-go">Log in</button>, enter kof311 and the password you want (twice); it becomes the administrator password.</div>
+      <div class="note small hidden" id="auth-claim">First time: the administrator account <b>admin</b> has no password yet. The password you type here (twice) becomes the administrator password.</div>
       <div class="hint small muted hidden" id="auth-hint">3-32 letters, digits, dot, dash or underscore. Password: at least 8 characters.</div>
       <div class="note bad hidden" id="auth-error"></div>
       <button class="btn primary" type="submit" id="auth-submit">Log in</button>
@@ -296,7 +296,7 @@ input[type=password] { width: 100%; }
 <header class="top">
   <div class="brand">
     <svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="15" fill="var(--accent)"/><circle cx="16" cy="16" r="9" fill="none" stroke="#fff" stroke-width="2.5"/><circle cx="16" cy="16" r="3" fill="#fff"/></svg>
-    Job Radar
+    Job Radar <span class="tag info admin-only-label hidden">Administrator</span>
   </div>
   <span id="status-pill" class="pill"><span class="dot"></span><span id="status-text">Loading…</span></span>
   <span class="spacer"></span>
@@ -1420,32 +1420,37 @@ function setRole() {
   $("#me-role").textContent = ME && ME.is_admin ? "admin" : "";
   $("#me-role").classList.toggle("hidden", !(ME && ME.is_admin));
 }
+// Two entrances: "/" for general users (log in / create account), "/admin" for the administrator only.
+const AREA = location.pathname.replace(/\/+$/, "") === "/admin" ? "admin" : "user";
 let authMode = "login", adminUnclaimed = false;
 function claimView() {
-  const claiming = authMode === "login" && adminUnclaimed && $("#auth-user").value.trim().toLowerCase() === "kof311";
-  $("#auth-claim").classList.toggle("hidden", !adminUnclaimed);
+  const claiming = AREA === "admin" && adminUnclaimed;
+  $("#auth-claim").classList.toggle("hidden", !claiming);
   $("#auth-pass2-row").classList.toggle("hidden", !(authMode === "signup" || claiming));
   $("#auth-pass").autocomplete = authMode === "signup" || claiming ? "new-password" : "current-password";
   return claiming;
 }
 $("#auth-user").addEventListener("input", claimView);
-$("#auth-claim-go").addEventListener("click", () => { showAuth("login"); $("#auth-user").value = "kof311"; claimView(); $("#auth-pass").focus(); });
-function showAuth(mode) {
+function showAuth(mode, message) {
   ME = null; S = null; setRole();
-  if (mode) authMode = mode;
+  if (mode) authMode = AREA === "admin" ? "login" : mode;
+  $(".auth-tabs").classList.toggle("hidden", AREA === "admin");
+  $$(".admin-only-label").forEach((x) => x.classList.toggle("hidden", AREA !== "admin"));
+  if (AREA === "admin" && !$("#auth-user").value) $("#auth-user").value = "admin";
   $$("[data-auth]").forEach((b) => b.setAttribute("aria-pressed", b.dataset.auth === authMode ? "true" : "false"));
   const signup = authMode === "signup";
   $("#auth-hint").classList.toggle("hidden", !signup);
   claimView();
   $("#auth-submit").textContent = signup ? "Create account" : "Log in";
-  $("#auth-error").classList.add("hidden");
-  setTimeout(() => $("#auth-user").focus(), 0);
+  $("#auth-error").textContent = message || "";
+  $("#auth-error").classList.toggle("hidden", !message);
+  setTimeout(() => (AREA === "admin" ? $("#auth-pass") : $("#auth-user")).focus(), 0);
 }
 $$("[data-auth]").forEach((b) => b.addEventListener("click", () => showAuth(b.dataset.auth)));
 $("#auth-form").addEventListener("submit", async (e) => {
   e.preventDefault();
   const err = $("#auth-error"); err.classList.add("hidden");
-  const body = { username: $("#auth-user").value.trim(), password: $("#auth-pass").value };
+  const body = { username: $("#auth-user").value.trim(), password: $("#auth-pass").value, area: AREA };
   const claiming = claimView();
   if ((authMode === "signup" || claiming) && body.password !== $("#auth-pass2").value) { err.textContent = "The two passwords don't match."; err.classList.remove("hidden"); return; }
   if (claiming) body.confirm = $("#auth-pass2").value;
@@ -1454,7 +1459,7 @@ $("#auth-form").addEventListener("submit", async (e) => {
     const r = await api("POST", authMode === "signup" ? "/api/auth/signup" : "/api/auth/login", body);
     $("#auth-pass").value = ""; $("#auth-pass2").value = "";
     if (r.claim) { adminUnclaimed = true; claimView(); err.textContent = r.error; err.classList.remove("hidden"); return; }
-    if (r.claimed) toast("Administrator password set. Use it to log in as kof311 from any device.");
+    if (r.claimed) toast("Administrator password set. Log in here as admin from any device.");
     adminUnclaimed = false;
     ME = r.user; await start();
   } catch (x) { err.textContent = x.message; err.classList.remove("hidden"); }
@@ -1648,7 +1653,10 @@ async function refresh() {
 window.addEventListener("beforeunload", (e) => { if (Object.keys(dirty).length) { e.preventDefault(); e.returnValue = ""; } });
 
 async function start() {
+  if (AREA === "user" && ME.is_admin) { location.replace("/admin"); return; }
+  if (AREA === "admin" && !ME.is_admin) { showAuth("login", "Only the administrator can use this page. Everyone else uses the main page."); return; }
   setRole();
+  $$(".admin-only-label").forEach((x) => x.classList.toggle("hidden", AREA !== "admin"));
   await refresh();
   if (!S) return;
   const visible = (t) => { const b = $(`nav button[data-tab="${t}"]`); return b && getComputedStyle(b).display !== "none"; };
@@ -1661,7 +1669,7 @@ async function start() {
   bindInputs();
   setInterval(() => { if (!document.hidden && ME) refresh(); }, 4000);
   try { const m = await api("GET", "/api/auth/me"); ME = m.user; adminUnclaimed = !!m.admin_unclaimed; } catch { ME = null; }
-  if (!ME) { showAuth(location.hash === "#signup" ? "signup" : "login"); return; }
+  if (!ME) { showAuth(location.hash === "#signup" ? "signup" : "login"); return; }   // (admin page: login only)
   await start();
 })();
 </script>

@@ -1,6 +1,6 @@
 """What each account uses at run time.
 
-The administrator (kof311, user 1) keeps everything as before: the settings in
+The administrator ("admin", user 1) keeps everything as before: the settings in
 config.toml, the Telegram session in ``telegram_session_path``, the bot chat in
 ``telegram_chat_id``, email and the uploaded résumé.
 

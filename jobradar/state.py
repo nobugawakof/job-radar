@@ -151,7 +151,7 @@ CREATE TABLE IF NOT EXISTS messages (
 CREATE INDEX IF NOT EXISTS messages_by_conversation ON messages (conversation_id, sent_at);
 """
 # Tables that hold one person's data. Every row carries user_id (1 = the
-# administrator, kof311, who owns everything that existed before accounts).
+# administrator, "admin", who owns everything that existed before accounts).
 _USER_TABLES = {
     "applications": """CREATE TABLE IF NOT EXISTS applications (
     user_id     INTEGER NOT NULL DEFAULT 1,
@@ -234,7 +234,7 @@ CREATE TABLE IF NOT EXISTS sessions (
 CREATE INDEX IF NOT EXISTS sessions_by_user ON sessions (user_id);
 """
 ADMIN_ID = 1
-ADMIN_USERNAME = "kof311"
+ADMIN_USERNAME = "admin"
 RUNS_KEPT = 500
 
 _APP_FIELDS = ("at", "mode", "status", "channel", "contact", "title", "source_url", "message",
@@ -334,6 +334,10 @@ class State:
             db.executescript(_SCHEMA + "\n".join(_USER_TABLES.values()) + _ACCOUNT_SCHEMA)
             db.execute("INSERT OR IGNORE INTO users (id, username, role, created_at) VALUES (?, ?, 'admin', ?)",
                        (ADMIN_ID, ADMIN_USERNAME, iso(utcnow())))
+            # The administrator used to be called kof311; it keeps its data and password.
+            db.execute("UPDATE users SET username = ? WHERE id = ? AND username != ? AND NOT EXISTS "
+                       "(SELECT 1 FROM users WHERE username = ? AND id != ?)",
+                       (ADMIN_USERNAME, ADMIN_ID, ADMIN_USERNAME, ADMIN_USERNAME, ADMIN_ID))
             if version < SCHEMA_VERSION:
                 db.execute(f"PRAGMA user_version={SCHEMA_VERSION}")
         except BaseException:

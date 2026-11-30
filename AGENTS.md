@@ -31,7 +31,8 @@ match to the owner's Telegram bot chat. Optional extras:
 - **Dashboard:** a web page for all setup on port 80, listening on every
   network (the owner uses it over the internet); Windows Firewall rule added
   automatically when run as administrator; QR codes for the addresses.
-- **Accounts:** open sign-up; the administrator is `kof311` (user id 1, owns
+- **Accounts:** open sign-up on `/`; the administrator is `admin` (user id 1,
+  logs in only on `/admin`; formerly `kof311`; owns
   all pre-account data). Users get their own profile, Telegram login, alerts
   chat, applications and messages; settings stay admin-only.
 
@@ -57,7 +58,7 @@ match to the owner's Telegram bot chat. Optional extras:
   (user 1). Never read another user's rows from a user-facing endpoint.
 - **Every dashboard route has a role** in `web/app.py` `ROLES` (public / user
   / admin, default admin). User routes act only on `self.st` / `self.ucfg`
-  (the caller's own data and settings). `kof311` can't be registered,
+  (the caller's own data and settings). `admin` can't be registered,
   restricted or deleted. Nothing logs in as the admin automatically (old
   `?t=` links just redirect to the login page); launching opens `/#signup`.
   The data-folder token as a cookie from loopback still counts as the admin,

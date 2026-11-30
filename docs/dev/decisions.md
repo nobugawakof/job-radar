@@ -49,6 +49,19 @@ undo it by accident.
   address and per name, then 30 s doubling to 15 min; sign-ups 5 per hour per
   address.
 
+## Administrator "admin" on its own page (owner's request)
+- The owner asked for the admin page to be separate, reached with the
+  username "admin" and a password the owner chose, and every other name to be
+  a general user. Chosen
+  reading: username `admin` (replacing kof311; renamed in place, keeping data
+  and password) on its own page `/admin`; general users on `/`.
+- The password is **not** in the code or repository (owner chose "typed at
+  first login"): the first login on `/admin` claims it, as before.
+- The login API takes `area` ("admin" / "user"): admin is refused on the user
+  page and anyone else on the admin page (same answer whether or not the
+  name exists). The server serves the same page for `/` and `/admin`; the
+  page picks its side from the path. "kof311" is now an ordinary name.
+
 ## Port 80, open to every network (owner's request)
 - The owner's server is an AWS Windows VM reached over the internet; the
   private 10.x address, an unopened security-group port and Windows Firewall

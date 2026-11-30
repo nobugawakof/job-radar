@@ -1,4 +1,4 @@
-"""Accounts: sign-up and login, the administrator (kof311), roles, keeping
+"""Accounts: sign-up and login, the administrator ("admin" on /admin), roles, keeping
 users' data apart, restricting/deleting accounts, and per-user alerts and
 auto-apply."""
 
@@ -35,7 +35,8 @@ class AuthHelperTests(unittest.TestCase):
 
     def test_names(self):
         self.assertEqual(auth.check_username(" mei.chen "), "mei.chen")
-        for bad in ("kof311", "KOF311", "Admin", "ab", "has space", "-start", "x" * 40):
+        self.assertEqual(auth.check_username("kof311"), "kof311")              # an ordinary name now
+        for bad in ("admin", "ADMIN", "Administrator", "ab", "has space", "-start", "x" * 40):
             with self.assertRaises(auth.AuthError):
                 auth.check_username(bad)
         with self.assertRaises(auth.AuthError):
@@ -102,7 +103,7 @@ class SignupLoginTests(Server):
         self.assertIsNone(self.state._one("SELECT 1 FROM sessions WHERE token_hash = ?", (cookie,)))
 
     def test_reserved_and_taken_names(self):
-        for name in ("kof311", "KOF311"):
+        for name in ("admin", "Admin"):
             status, body, _ = self.call("POST", "/api/auth/signup", {"username": name, "password": "password123"})
             self.assertEqual(status, 400)
             self.assertIn("reserved", body["error"])
@@ -124,32 +125,65 @@ class SignupLoginTests(Server):
         self.assertEqual(status, 429)                         # slowed down after repeated failures
         self.assertIn("Too many attempts", body["error"])
 
+    def admin_login(self, password, confirm=None, area="admin", name="admin"):
+        body = {"username": name, "password": password, "area": area}
+        if confirm is not None:
+            body["confirm"] = confirm
+        return self.call("POST", "/api/auth/login", body)
+
     def test_first_admin_login_sets_the_password(self):
-        # kof311 has no password yet: the first login as kof311, from any computer, chooses it
+        # "admin" has no password yet: the first login on the administrator page chooses it
         self.assertTrue(self.call("GET", "/api/auth/me")[1]["admin_unclaimed"])
-        status, body, headers = self.call("POST", "/api/auth/login", {"username": "kof311", "password": "admin-secret-1"})
+        status, body, headers = self.admin_login("dkw-example-1")
         self.assertEqual((status, body["claim"]), (200, True))           # asks to type it twice
         self.assertNotIn("Set-Cookie", headers)
-        status, body, _ = self.call("POST", "/api/auth/login",
-                                    {"username": "kof311", "password": "admin-secret-1", "confirm": "typo"})
-        self.assertEqual(status, 400)
-        status, body, _ = self.call("POST", "/api/auth/login", {"username": "KOF311", "password": "short", "confirm": "short"})
-        self.assertEqual(status, 400)                                     # still the password rules
-        status, body, headers = self.call("POST", "/api/auth/login",
-                                          {"username": "kof311", "password": "admin-secret-1", "confirm": "admin-secret-1"})
+        self.assertEqual(self.admin_login("dkw-example-1", "typo")[0], 400)
+        self.assertEqual(self.admin_login("short", "short", name="ADMIN")[0], 400)   # still the password rules
+        status, body, headers = self.admin_login("dkw-example-1", "dkw-example-1")
         self.assertEqual((status, body["claimed"], body["user"]["is_admin"]), (200, True, True))
         self.assertIn("HttpOnly", headers["Set-Cookie"])
         self.assertFalse(self.call("GET", "/api/auth/me")[1]["admin_unclaimed"])
         # from now on it's a normal login: nobody can claim it again
-        status, _, _ = self.call("POST", "/api/auth/login",
-                                 {"username": "kof311", "password": "other-pass-2", "confirm": "other-pass-2"})
-        self.assertEqual(status, 401)
-        self.assertEqual(self.call("POST", "/api/auth/login", {"username": "kof311", "password": "admin-secret-1"})[0], 200)
+        self.assertEqual(self.admin_login("other-pass-2", "other-pass-2")[0], 401)
+        self.assertEqual(self.admin_login("dkw-example-1")[0], 200)
+
+    def test_two_separate_entrances(self):
+        self.admin_login("dkw-example-1", "dkw-example-1")
+        self.signup("mei")
+        # the administrator can't log in on the user page, users can't on the admin page
+        status, body, _ = self.admin_login("dkw-example-1", area="user")
+        self.assertEqual(status, 403)
+        self.assertIn("/admin", body["error"])
+        status, body, _ = self.call("POST", "/api/auth/login", {"username": "mei", "password": "password123",
+                                                                "area": "admin"})
+        self.assertEqual(status, 403)
+        status, body, _ = self.call("POST", "/api/auth/login", {"username": "nobody", "password": "password123",
+                                                                "area": "admin"})
+        self.assertEqual(status, 403)                                       # same answer: no name probing
+        self.assertEqual(self.call("POST", "/api/auth/login", {"username": "mei", "password": "password123"})[0], 200)
+        # both pages are served (one page; it picks its side from the address)
+        for path in ("/", "/admin", "/admin/"):
+            self.assertEqual(self.call("GET", path, raw=True)[0], 200, path)
+
+    def test_old_kof311_admin_becomes_admin(self):
+        import sqlite3
+
+        db = sqlite3.connect(self.state.path)
+        db.execute("UPDATE users SET username = 'kof311', password_hash = ? WHERE id = 1",
+                   (auth.hash_password("old-secret-1"),))
+        db.commit()
+        db.close()
+        from jobradar.state import State
+
+        st = State(self.state.path)
+        self.assertEqual((st.user_get(1)["username"], auth.verify_password("old-secret-1", st.user_get(1)["password_hash"])),
+                         ("admin", True))
+        st.close()
 
     def test_admin_password_set_on_this_computer(self):
         status, body, _ = self.call("POST", "/api/auth/password", {"password": "admin-secret-1"}, cookie=self.admin)
         self.assertEqual(status, 200, body)
-        status, body, _ = self.call("POST", "/api/auth/login", {"username": "kof311", "password": "admin-secret-1"})
+        status, body, _ = self.admin_login("admin-secret-1")
         self.assertEqual((status, body["user"]["is_admin"]), (200, True))
         # changing it again needs the current one
         cookie = self.signup("mei")
@@ -218,7 +252,7 @@ class AdminTests(Server):
     def test_create_restrict_and_delete(self):
         status, body, _ = self.call("POST", "/api/users/create", {"username": "carol", "password": "password123"},
                                     cookie=self.admin)
-        self.assertEqual([u["username"] for u in body["users"]], ["kof311", "carol"])
+        self.assertEqual([u["username"] for u in body["users"]], ["admin", "carol"])
         uid = body["users"][1]["id"]
         cookie = self.call("POST", "/api/auth/login", {"username": "carol", "password": "password123"})[2]["Set-Cookie"]
         cookie = cookie.split(";")[0].split("=", 1)[1]
@@ -235,7 +269,7 @@ class AdminTests(Server):
         self.assertEqual(self.call("POST", "/api/users/delete", {"id": 1}, cookie=self.admin)[0], 400)
         # delete: the account and its data go
         status, body, _ = self.call("POST", "/api/users/delete", {"id": uid}, cookie=self.admin)
-        self.assertEqual([u["username"] for u in body["users"]], ["kof311"])
+        self.assertEqual([u["username"] for u in body["users"]], ["admin"])
         self.assertEqual(self.state.for_user(uid).get_profile(), {})
         self.assertIsNone(self.state.user_by_name("carol"))
 

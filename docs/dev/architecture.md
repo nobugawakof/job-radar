@@ -49,7 +49,7 @@ Service.run (service.py)  ── takes the cross-process run lock (one check at 
 | `resume/render.py` | Letter layout copied from the owner's sample résumé; `ResumeError` when no usable font |
 | `resume/skillgap.py` | Skills a post names (fixed vocabulary, zh + en) → existing / supported / gap, coverage %, the AI hint |
 | `resume/builder.py` | `ResumeBuilder.build(posting, key)` → `resumes/<key>/<Name>_简历.pdf`; `make_builder` |
-| `auth.py` | Password hashing, session tokens, name rules (kof311 reserved), login throttling |
+| `auth.py` | Password hashing, session tokens, name rules (admin reserved), login throttling |
 | `accounts.py` | Per-account runtime: session file, bot chat, résumé folder, the settings a user's applications see |
 | `apply/language.py` | `resolve(setting, text)` → zh/en; `PHRASES` + `t()` for notices; `ui()` |
 | `ai.py` | Gemini and Claude over raw HTTPS (stdlib). `draft_application(..., language=)` for fit score + message |
@@ -78,7 +78,7 @@ Service.run (service.py)  ── takes the cross-process run lock (one check at 
 | `review_queue` | Jobs with an unclear region waiting for ✅/❌ |
 | `conversations` | One per representative: `(channel, contact)` unique, display_name, peer_id, last_message_at, unread |
 | `profile` | One row per user: the profile JSON the résumé is built from |
-| `users` | Accounts: username (unique, any case), password hash, role (admin = kof311, id 1), status (active / disabled), bot_chat_id, link_code |
+| `users` | Accounts: username (unique, any case), password hash, role (admin = "admin", id 1), status (active / disabled), bot_chat_id, link_code |
 | `sessions` | Logged-in browsers: sha256 of the cookie token, user, expiry |
 
 Per-user tables carry `user_id` (1 = the administrator): applications,
@@ -98,7 +98,8 @@ request.
 ## Dashboard security
 
 The dashboard is protected in these ways:
-- Everyone logs in with an account (the admin is kof311); the session lives
+- Everyone logs in with an account: users on `/`, the admin ("admin") only on
+  `/admin` (the login API takes `area`); the session lives
   in an HttpOnly cookie (`jobradar_session`), stored only as a hash. It
   listens on every network on port 80; with `--host 127.0.0.1` it's local-only
   and also checks the Host header.

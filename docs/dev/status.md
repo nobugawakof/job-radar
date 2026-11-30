@@ -19,7 +19,7 @@ come from the audit the owner works through one item at a time; keep them.
 - Résumé layout copied from the owner's sample; title/verb guards, skill-gap
   report, page limit and paper size, newest-first order (ideas from career-ops).
 - Dashboard on other devices: switch, addresses + QR codes, Tailscale guide.
-- Accounts: sign-up/login, kof311 administrator, Users page (create, restrict,
+- Accounts: sign-up/login on `/`, administrator "admin" on its own page `/admin`, Users page (create, restrict,
   delete, new password), per-user profile/Telegram/alerts/auto-apply/messages.
 
 ## Open

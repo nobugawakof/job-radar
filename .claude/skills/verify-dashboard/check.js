@@ -17,7 +17,7 @@ const { chromium } = require('playwright');
     const page = await ctx.newPage();
     page.on('pageerror', (e) => errors.push(size + ': ' + e.message));
     page.on('console', (m) => { if (m.type() === 'error') errors.push(size + ' console: ' + m.text()); });
-    await page.goto('http://127.0.0.1:' + port + '/');
+    await page.goto('http://127.0.0.1:' + port + '/admin');
     await page.waitForFunction(() => document.querySelector('#status-text').textContent !== 'Loading…');
     const tabs = await page.$$eval('nav button[data-tab]', (b) => b.map((x) => x.dataset.tab));
     for (const tab of tabs) {

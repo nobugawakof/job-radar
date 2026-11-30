@@ -112,7 +112,7 @@ PC with the same account, and the Overview page shows a **Through Tailscale**
 address (`100.…`).
 
 **Keep it safe on the internet**
-- Set the administrator password **first**: log in as `kof311` (password typed
+- Set the administrator password **first**: on `/admin`, log in as `admin` (password typed
   twice) right after starting Job Radar, before anyone else does.
 - Anyone who can reach the page can create an account; restrict or delete
   accounts on the **Users** page.
@@ -125,14 +125,23 @@ address (`100.…`).
 Job Radar can be shared: each person has an account with their own profile,
 Telegram account, job alerts, applications and conversations.
 
-**The administrator is `kof311`.** Nobody else can register that name.
-- **First login sets the password.** Until kof311 has a password, the first
-  person to log in as `kof311`, from any computer, chooses it (typed twice).
-  The login page says so. Do this right after starting Job Radar, so no one
-  else gets there first. After that it's a normal login.
-- Nothing logs in as kof311 automatically, not even on the server. Change the
+**Two separate pages**
+- `http://<server>/`: **general users** log in or create an account here. Any
+  name except `admin` (and a few reserved ones) is a general user.
+- `http://<server>/admin`: the **administrator page**. Only the account
+  `admin` can log in here, and `admin` can't log in on the user page.
+
+**The administrator is `admin`.**
+- **First login sets the password.** Until `admin` has a password, the first
+  login on `/admin` chooses it (typed twice), and the page says so. Do this
+  right after starting Job Radar, so no one else gets there first. The
+  password isn't stored in the program or on GitHub, only (hashed) in your
+  database. After that it's a normal login.
+- Nothing logs in as admin automatically, not even on the server. Change the
   password under **Account** (top right), or reset it on the server with
   `python3 -m jobradar.cli admin-password`.
+- Upgrading from a version where the administrator was `kof311`: that account
+  becomes `admin`, with the same data and password.
 - The administrator sees and manages everything: the bot, job search, AI keys,
   auto-apply settings, review queue, activity, everyone's applications, and
   the **Users** page.
@@ -255,7 +264,7 @@ export JOBRADAR_TELEGRAM_CHAT_ID=987654321
 | `telegram-login` | Log **your own** Telegram account in, once (for auto-apply) |
 | `test-apply [--posting FILE] [--send]` | Draft an application for a sample (or real) posting; `--send` delivers it to yourself |
 | `resume [--posting FILE] [-o FILE]` | Make your résumé PDF from your profile (tailored to a posting, with AI) |
-| `admin-password` | Set or reset the administrator (kof311) password |
+| `admin-password` | Set or reset the administrator (admin) password |
 | `applications` | List recent auto-apply results, the queue, and any paused channel |
 
 ## Sources

@@ -8,7 +8,7 @@
     jobradar telegram-login # log your own Telegram account in (for auto-apply)
     jobradar test-apply     # draft an application for a sample posting
     jobradar resume         # make your résumé PDF from your profile
-    jobradar admin-password # set the administrator (kof311) password
+    jobradar admin-password # set the administrator (admin) password
     jobradar applications   # list recent auto-apply results
 """
 
@@ -411,7 +411,7 @@ def build_parser() -> argparse.ArgumentParser:
     sub.add_parser("test-telegram", help="send a test message").set_defaults(func=cmd_test_telegram)
     sub.add_parser("telegram-login", help="log your own Telegram account in (auto-apply)"
                    ).set_defaults(func=cmd_telegram_login)
-    sub.add_parser("admin-password", help="set the administrator (kof311) password").set_defaults(
+    sub.add_parser("admin-password", help="set the administrator (admin) password").set_defaults(
         func=cmd_admin_password)
     rs = sub.add_parser("resume", help="make your résumé PDF from your profile")
     rs.add_argument("--posting", help="a text file with a job post to tailor it to")
