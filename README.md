@@ -68,11 +68,12 @@ Everything is set up from a page in your browser: no config file to edit.
 
 Your browser opens the dashboard, which walks you through three steps:
 
-1. **Telegram bot.** Create a bot with @BotFather, paste its token, press
+1. **Scrape bot settings.** Create a bot with @BotFather, paste its token, press
    **Start** in your bot, then click **Find my chat**. No need to look up your
    chat id by hand.
 2. **Job search.** Tick the sites to search and type your keywords.
-3. **Switch on automatic checks** on the Overview page.
+3. **Switch on automatic checks** at the bottom of **Scrape bot settings**
+   (and choose how often: every 1–24 hours).
 
 Optional tabs: **AI** (paste a free Gemini key, then click **Test**) and
 **Auto-apply** (the mode, limits and résumé settings for everyone, and the
@@ -88,13 +89,13 @@ never shown back in full.
 
 Job Radar listens on **port 80 on every network**, so other computers open it
 at `http://<server address>/` and log in (see **Accounts** below). There's
-nothing to switch on. The window prints the addresses; the Overview page shows
-them with a QR code.
+nothing to switch on. The window prints the addresses when Job Radar starts;
+any device on the same network can open them.
 
 **What has to let it through**
 1. **Windows Firewall.** When Job Radar runs **as administrator**, it opens
    port 80 in Windows Firewall itself (rule "Job Radar dashboard") and says so
-   on the Overview page. Otherwise it shows the one command to run in
+   in its window. Otherwise the window shows the one command to run in
    PowerShell as administrator.
 2. **Port 80 must be free.** IIS uses port 80 when it's installed. If so, Job
    Radar starts on 8080 instead and says so. To get port 80, stop or move IIS's
@@ -108,7 +109,7 @@ them with a QR code.
 
 **Tailscale (optional)** is a free, encrypted private network between your
 own devices, for when you can't open ports: install it on the server and your
-PC with the same account, and the Overview page shows a **Through Tailscale**
+PC with the same account, and the window prints a **through Tailscale**
 address (`100.…`).
 
 **Keep it safe on the internet**

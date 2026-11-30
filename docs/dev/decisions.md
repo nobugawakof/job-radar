@@ -108,10 +108,15 @@ undo it by accident.
   against port forwarding. No HTTPS: a self-signed certificate would need the
   owner to accept warnings on every device, and Tailscale already encrypts.
 - Addresses come from `web/netinfo.py`; 100.64.0.0/10 is labelled Tailscale.
-- QR codes: own encoder (`web/qr.py`, byte mode, versions 1-10, levels L/M),
-  because the project is stdlib-only. Verified during development by
-  decoding 73 codes (every version, both levels, CJK) and the on-screen code
-  with jsQR; the jsQR install lived only in the scratch folder.
+- The Overview's "Use on other devices" card (addresses, QR codes, firewall
+  notes) was removed at the owner's request: a running service should simply
+  be reachable on its network, so the page doesn't need to explain it. The
+  QR encoder (`web/qr.py`) went with it; `/api/state` has no `network` key.
+  The console still prints the addresses, the firewall result and the
+  port-80-taken warning, and the firewall rule is still added at launch.
+- The automatic-check switch and interval live on the bot tab (renamed
+  "Scrape bot settings", internal id still `telegram`) as Step 4, not on
+  Overview (owner's request).
 
 ## Ideas taken from career-ops (owner's request)
 - The owner pointed at career-ops (MIT). It uses the same overall design as

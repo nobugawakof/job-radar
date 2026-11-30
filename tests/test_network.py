@@ -1,5 +1,5 @@
-"""Opening the dashboard from other devices: the setting, the addresses shown,
-and the QR code encoder (decoded with a real QR reader during development)."""
+"""Opening the dashboard from other devices: every network on port 80, the
+fallback port, the addresses printed at launch and the Windows Firewall rule."""
 
 import json
 import tempfile
@@ -10,30 +10,7 @@ from threading import Thread
 from unittest import mock
 
 from jobradar.web import app as web
-from jobradar.web import netinfo, qr
-
-
-class QrTests(unittest.TestCase):
-    def test_sizes_and_fixed_patterns(self):
-        m = qr.encode("hi")
-        self.assertEqual(len(m), 21)                                   # version 1
-        for x, y in ((0, 0), (20, 0), (0, 20)):                         # finder corners
-            self.assertTrue(m[y][x])
-        self.assertEqual([m[6][x] for x in range(8, 13)], [True, False, True, False, True])   # timing
-        link = "http://192.168.1.20:8765/?t=" + "A" * 43
-        self.assertEqual(len(qr.encode(link)), 37)                      # version 5 at level M
-        self.assertEqual(len(qr.encode("x" * 150, "L")), 45)            # version 7: version info + 3 alignments
-        with self.assertRaises(qr.QrError):
-            qr.encode("x" * 400)
-
-    def test_alignment_positions_match_the_standard(self):
-        self.assertEqual(qr._alignment_positions(7), [6, 22, 38])
-        self.assertEqual(qr._alignment_positions(10), [6, 28, 50])
-
-    def test_svg(self):
-        s = qr.svg("hello")
-        self.assertTrue(s.startswith("<svg") and s.endswith("</svg>"))
-        self.assertNotIn("<script", s)
+from jobradar.web import netinfo
 
 
 class NetinfoTests(unittest.TestCase):
@@ -62,19 +39,14 @@ class DashboardNetworkTests(unittest.TestCase):
         r = urllib.request.Request(f"http://127.0.0.1:{server.server_address[1]}/api/state",
                                    headers={"Cookie": f"{web.COOKIE}={server.token}"})
         with urllib.request.urlopen(r, timeout=10) as resp:
-            return json.loads(resp.read())["network"]
+            return json.loads(resp.read())
 
     def test_open_to_other_computers_by_default(self):
-        with mock.patch.object(netinfo, "addresses", return_value=[{"ip": "192.168.1.20", "kind": "network"}]):
-            server = self.serve("")
-            self.assertFalse(server.local_only)
-            self.assertEqual(server.server_address[0], "0.0.0.0")
-            n = self.state(server)
-        self.assertTrue(n["listening"])
-        a = n["addresses"][0]
-        self.assertEqual(a["url"], f"http://192.168.1.20:{server.server_address[1]}/")   # no secret: people log in
-        self.assertTrue(a["qr"].startswith("<svg"))
+        server = self.serve("")
+        self.assertFalse(server.local_only)
+        self.assertEqual(server.server_address[0], "0.0.0.0")
         self.assertEqual(web.DEFAULT_PORT, 80)
+        self.assertNotIn("network", self.state(server))     # no addresses or QR codes on the page any more
 
     def test_busy_port_falls_back_to_8080(self):
         import socket
@@ -93,7 +65,8 @@ class DashboardNetworkTests(unittest.TestCase):
         self.addCleanup(server.server_close)
         self.addCleanup(server.shutdown)
         self.assertIn(server.server_address[1], range(8080, 8090))
-        self.assertTrue(self.state(server)["port_busy"])
+        net = server.ctrl.network
+        self.assertNotEqual(net["port"], net["wanted_port"])      # the console says port 80 was taken
 
     def test_old_settings_are_ignored(self):
         server = self.serve("web_allow_network = false\nweb_port = 8765\n")   # from older versions
@@ -102,8 +75,7 @@ class DashboardNetworkTests(unittest.TestCase):
     def test_command_line_host_keeps_it_local(self):
         server = self.serve("", host="127.0.0.1")
         self.assertTrue(server.local_only)
-        n = self.state(server)
-        self.assertEqual((n["forced"], n["listening"], n["addresses"]), (True, False, []))
+        self.assertEqual((server.ctrl.network["forced"], server.ctrl.network["listening_all"]), (True, False))
 
 
 class FirewallTests(unittest.TestCase):

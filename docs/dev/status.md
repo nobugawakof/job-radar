@@ -18,7 +18,9 @@ come from the audit the owner works through one item at a time; keep them.
   Chinese font; preview, import from an old résumé, `jobradar resume`.
 - Résumé layout copied from the owner's sample; title/verb guards, skill-gap
   report, page limit and paper size, newest-first order (ideas from career-ops).
-- Dashboard on other devices: switch, addresses + QR codes, Tailscale guide.
+- Dashboard on other devices: port 80 on every network, addresses printed at launch, Tailscale guide
+  (the on-page addresses/QR card was removed at the owner's request).
+- Bot tab renamed "Scrape bot settings"; automatic checks moved there from Overview.
 - Accounts: sign-up/login on `/`, administrator "admin" on its own page `/admin`, Users page (create, restrict,
   delete, new password), per-user profile/Telegram/alerts/auto-apply/messages.
 - Admin page is settings and management only; the admin doesn't apply; "Move to this account" hands the

@@ -30,7 +30,8 @@ match to the owner's Telegram bot chat. Optional extras:
 - **Conversations:** one thread per recruiter, mirrored from that Telegram account.
 - **Dashboard:** a web page for all setup on port 80, listening on every
   network (the owner uses it over the internet); Windows Firewall rule added
-  automatically when run as administrator; QR codes for the addresses.
+  automatically when run as administrator; the addresses are printed in the
+  console only (the page has no "other devices" card).
 - **Accounts:** open sign-up on `/`; the administrator is `admin` (user id 1,
   logs in only on `/admin`; formerly `kof311`). The admin page is settings and
   management only: no Profile or Messages, and the admin never applies or

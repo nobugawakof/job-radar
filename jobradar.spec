@@ -36,7 +36,6 @@ a = Analysis(
         "jobradar.web.firewall",
         "jobradar.auth",
         "jobradar.accounts",
-        "jobradar.web.qr",
         "jobradar.apply.conversations",
         "jobradar.apply.language",
         "jobradar.resume.builder",

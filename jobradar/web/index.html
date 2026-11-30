@@ -193,10 +193,6 @@ td.num { text-align: right; font-variant-numeric: tabular-nums; }
 .composer { border-top: 1px solid var(--line); padding: .6rem; display: flex; gap: .5rem; align-items: flex-end; background: var(--panel); }
 .composer textarea { min-height: 2.6rem; max-height: 10rem; flex: 1; }
 /* other devices */
-.net-addrs { display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); gap: .8rem; }
-.net-addr { border: 1px solid var(--line); border-radius: 10px; padding: .8rem; display: flex; flex-direction: column; gap: .5rem; align-items: flex-start; }
-.net-addr .net-qr { background: #fff; border-radius: 8px; padding: 4px; line-height: 0; }
-.net-addr .net-qr svg { width: 168px; height: 168px; }
 
 /* profile */
 input[type=email] { width: 100%; padding: .55rem .7rem; border: 1px solid var(--line); border-radius: 9px; background: var(--panel-2); }
@@ -310,7 +306,7 @@ input[type=password] { width: 100%; }
     <button data-tab="overview" data-admin>Overview</button>
     <button data-tab="profile" data-user-only>Profile <span class="badge" id="nav-profile"></span></button>
     <button data-tab="mytg" data-user-only>My Telegram</button>
-    <button data-tab="telegram" data-admin>Telegram bot <span class="badge" id="nav-tg"></span></button>
+    <button data-tab="telegram" data-admin>Scrape bot settings <span class="badge" id="nav-tg"></span></button>
     <button data-tab="search" data-admin>Job search</button>
     <button data-tab="ai" data-admin>AI</button>
     <button data-tab="apply" data-admin>Auto-apply <span class="badge" id="nav-apply"></span></button>
@@ -340,20 +336,6 @@ input[type=password] { width: 100%; }
       </div>
 
       <div class="card">
-        <div class="stack">
-          <label class="switch"><input type="checkbox" id="autorun">
-            <span><b>Check for new jobs automatically</b><span class="muted small">Keeps running while this window is open, and catches up after your computer wakes from sleep.</span></span></label>
-          <div class="row">
-            <label for="interval" class="label">Every</label>
-            <select id="interval" style="width:auto">
-              <option value="1">1 hour</option><option value="2">2 hours</option><option value="4">4 hours</option>
-              <option value="6">6 hours</option><option value="12">12 hours</option><option value="24">24 hours</option>
-            </select>
-          </div>
-        </div>
-      </div>
-
-      <div class="card">
         <div class="card-head"><h3>Last check</h3><span class="muted small" id="last-when"></span></div>
         <div id="last-run"><p class="empty">No check has run yet. Click <b>Check now</b> once your Telegram bot is connected.</p></div>
       </div>
@@ -366,11 +348,6 @@ input[type=password] { width: 100%; }
       <div class="card">
         <div class="card-head"><h3>Recently sent jobs</h3></div>
         <ul class="jobs" id="recent"></ul>
-      </div>
-      <div class="card stack">
-        <div class="card-head"><h3>Use on other devices</h3></div>
-        <p class="muted small">Job Radar listens on every network on port 80, so other computers, and the internet where this server's firewall allows it, can open this page. People log in with their own account.</p>
-        <div id="net-status"></div>
       </div>
       <div class="card stack">
         <div class="card-head"><h3>Backup &amp; restore</h3></div>
@@ -515,8 +492,8 @@ input[type=password] { width: 100%; }
 
     <!-- ============================================================ TELEGRAM -->
     <section class="view hidden" data-view="telegram">
-      <div class="view-head"><h2>Telegram bot</h2><span id="tg-status"></span>
-        <p class="muted">Jobs arrive as messages from your own Telegram bot. It takes about two minutes to set up.</p></div>
+      <div class="view-head"><h2>Scrape bot settings</h2><span id="tg-status"></span>
+        <p class="muted">Jobs arrive as messages from your own Telegram bot. Set it up (about two minutes), then choose how often it checks for new jobs.</p></div>
 
       <div class="card">
         <div class="card-head"><span class="tag info">Step 1</span><h3>Create your bot</h3></div>
@@ -540,6 +517,21 @@ input[type=password] { width: 100%; }
       <div class="card">
         <div class="card-head"><span class="tag info">Step 3</span><h3>Send a test message</h3></div>
         <div class="row"><button class="btn" id="bot-test" type="button">Send test message</button></div>
+      </div>
+
+      <div class="card">
+        <div class="stack">
+          <div class="card-head"><span class="tag info">Step 4</span><h3>Check for new jobs</h3></div>
+          <label class="switch"><input type="checkbox" id="autorun">
+            <span><b>Check for new jobs automatically</b><span class="muted small">Keeps running while this window is open, and catches up after your computer wakes from sleep.</span></span></label>
+          <div class="row">
+            <label for="interval" class="label">Every</label>
+            <select id="interval" style="width:auto">
+              <option value="1">1 hour</option><option value="2">2 hours</option><option value="4">4 hours</option>
+              <option value="6">6 hours</option><option value="12">12 hours</option><option value="24">24 hours</option>
+            </select>
+          </div>
+        </div>
       </div>
     </section>
 
@@ -944,7 +936,7 @@ function renderSourceStatus() {
 function renderOverview() {
   const steps = S.checklist;
   $("#getting-started").classList.toggle("hidden", steps.every((s) => s.done));
-  $("#steps").innerHTML = steps.map((s, i) => `<li class="${s.done ? "done" : ""}"><span class="n">${s.done ? "✓" : i + 1}</span><span class="t">${esc(s.label)}</span>${s.done ? "" : s.id === "autorun" ? "" : `<button class="btn small" data-go="${s.tab}">Set up</button>`}</li>`).join("");
+  $("#steps").innerHTML = steps.map((s, i) => `<li class="${s.done ? "done" : ""}"><span class="n">${s.done ? "✓" : i + 1}</span><span class="t">${esc(s.label)}</span>${s.done ? "" : `<button class="btn small" data-go="${s.tab}">Set up</button>`}</li>`).join("");
   $$("[data-go]").forEach((b) => b.onclick = () => show(b.dataset.go));
   $("#t-last").textContent = S.last_run ? rel(S.last_run) : "Never";
   $("#t-last-s").textContent = when(S.last_run);
@@ -982,7 +974,7 @@ function renderOverview() {
     : `<li class="empty">Nothing sent yet.</li>`;
 }
 $("#autorun").addEventListener("change", async (e) => {
-  if (e.target.checked && !S.configured) { e.target.checked = false; toast("Connect your Telegram bot first.", "bad"); show("telegram"); return; }
+  if (e.target.checked && !S.configured) { e.target.checked = false; toast("Connect your Telegram bot first (steps 1–2 above).", "bad"); return; }
   try { await saveNow({ auto_run: e.target.checked }, true); toast(e.target.checked ? "Automatic checks are on." : "Automatic checks are off."); }
   catch (err) { toast(err.message, "bad"); e.target.checked = !e.target.checked; }
 });
@@ -1300,38 +1292,6 @@ $("#pf-import-file").addEventListener("change", async (e) => {
 });
 $("#pf-import-saved").addEventListener("click", (e) => busy(e.currentTarget, () => pfImport(api("POST", "/api/profile/import", {}))));
 
-// ------------------------------------------------------- other devices
-let netKey = "";
-function renderNetwork() {
-  const n = S.network; if (!n) return;
-  const key = JSON.stringify(n); if (key === netKey) return; netKey = key;   // don't redraw the QR codes on every poll
-  let html = "";
-  if (n.forced && !n.listening) html += `<div class="note">Started with <span class="mono">--host 127.0.0.1</span>: only this computer can open it.</div>`;
-  if (n.port_busy) html += `<div class="note warn">Port 80 is taken by another program, usually IIS, so Job Radar is on port <b>${n.port}</b>. To use port 80, stop or move IIS's site on port 80 (IIS Manager → Sites → Default Web Site → Bindings, or Stop), then restart Job Radar.</div>`;
-  const fw = n.firewall;
-  if (fw && fw.status === "open") html += `<div class="note ok small">✓ ${esc(fw.message)}</div>`;
-  if (fw && fw.status === "manual") html += `<div class="note warn small">${esc(fw.message)}<div class="draft mono" style="margin-top:.4rem">${esc(fw.command)}</div></div>`;
-  if (n.listening && n.addresses.length) {
-    html += `<div class="note small">Other devices open this address and log in with their account. Anyone who can reach it can create an account, so only allow this on networks you trust.</div><div class="net-addrs">`
-      + n.addresses.map((a) => `<div class="net-addr"><b>${a.kind === "tailscale" ? "Through Tailscale (from anywhere)" : "On this network (same Wi-Fi)"}</b><div class="net-qr">${a.qr}</div><span class="mono small">${esc(a.url)}</span><button class="btn small" type="button" data-copy="${esc(a.url)}">Copy link</button></div>`).join("")
-      + `</div><p class="muted small">Scan the code with your phone's camera. A Tailscale address only appears when Tailscale is running on this computer.</p>`
-      + `<details class="small"><summary><b>Another computer can't connect ("took too long to respond")?</b></summary><div class="stack" style="margin-top:.5rem">`
-      + (n.windows
-        ? `<p>1. <b>Windows Firewall</b>: Job Radar opens port ${n.port} itself when it runs as administrator (see the line above). Otherwise run this once in <b>PowerShell as administrator</b>:</p><div class="draft mono">New-NetFirewallRule -DisplayName "Job Radar dashboard" -Direction Inbound -Protocol TCP -LocalPort ${n.port} -Action Allow -Profile Any</div><p>2. <b>Cloud server</b> (AWS, Azure, Google Cloud…): the address above is the server's private one; from outside use its <b>public</b> address (the one you use for Remote Desktop), and allow port ${n.port} in the cloud firewall (AWS: EC2 → Instances → Security → security group → Edit inbound rules).</p>`
-        : `<p>Allow incoming TCP port <b>${n.port}</b> in this computer's firewall (for example <span class="mono">sudo ufw allow from 192.168.0.0/16 to any port ${n.port} proto tcp</span>).</p>`)
-      + `<p>Then test from the other computer${n.windows ? ` (PowerShell): <span class="mono">Test-NetConnection ${esc(n.addresses[0].ip)} -Port ${n.port}</span>` : "."}</p>`
-      + `<p>Still failing? Office and guest Wi-Fi networks often block devices from reaching each other; use Tailscale instead (README → "Open the dashboard on your phone or another computer").</p></div></details>`;
-  } else if (n.listening) {
-    html += `<div class="note warn">Listening for other devices, but this computer has no network address right now.</div>`;
-  } else if (!n.listening) {
-    html += `<p class="muted small">Only this computer can open the dashboard now.</p>`;
-  }
-  $("#net-status").innerHTML = html;
-  $$("#net-status [data-copy]").forEach((b) => b.addEventListener("click", async () => {
-    try { await navigator.clipboard.writeText(b.dataset.copy); toast("Link copied. Keep it private."); }
-    catch { toast("Couldn't copy; select the link and copy it yourself.", "bad"); }
-  }));
-}
 
 // --------------------------------------------------------------- accounts
 let ME = null;
@@ -1570,7 +1530,6 @@ function render(force) {
   $("#cfg-path").textContent = S.config_file;
   $("#data-folder").textContent = S.data_folder;
   fillInputs(force); renderSites(force); renderSourceStatus(); renderOverview(); renderTelegram(); renderAI(); renderApply();
-  renderNetwork();
 }
 let wasRunning = false;
 async function refresh() {

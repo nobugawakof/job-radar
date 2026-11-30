@@ -24,7 +24,6 @@ import json
 import logging
 import os
 import secrets
-import sys
 import threading
 import time
 import urllib.error
@@ -230,7 +229,7 @@ class Controller:
         with self._svc_lock:
             svc = self.service
         if not self.configured():
-            log.warning("Set up the Telegram bot first (Telegram tab) — nothing to send jobs to.")
+            log.warning("Set up the Telegram bot first (Scrape bot settings tab) — nothing to send jobs to.")
             return
         self.running, self.run_started = True, iso(utcnow())
         log.info("checking for new jobs (%s)…", trigger)
@@ -266,28 +265,6 @@ def build_user_state(ctrl: Controller, user: dict[str, Any]) -> dict[str, Any]:
                   "daily_cap": c.apply_daily_cap},
         "unread_messages": mine.unread_total(),
     }
-
-
-_QR_CACHE: dict[str, str] = {}
-
-
-def _network(ctrl: Controller) -> dict[str, Any]:
-    """How other computers open the dashboard (addresses with QR codes), the
-    port, and the Windows Firewall result. Only ever sent to a logged-in browser."""
-    net = getattr(ctrl, "network", None) or {}
-    out: dict[str, Any] = {"listening": bool(net.get("listening_all")), "forced": bool(net.get("forced")),
-                           "addresses": [], "port": net.get("port"), "windows": sys.platform.startswith("win"),
-                           "port_busy": bool(net.get("wanted_port")) and net.get("port") != net.get("wanted_port"),
-                           "firewall": net.get("firewall")}
-    if out["listening"]:
-        from . import netinfo, qr
-
-        for a in netinfo.addresses():
-            url = f"http://{a['ip']}/" if net["port"] == 80 else f"http://{a['ip']}:{net['port']}/"
-            if url not in _QR_CACHE:
-                _QR_CACHE[url] = qr.svg(url, scale=4)
-            out["addresses"].append({**a, "url": url, "qr": _QR_CACHE[url]})
-    return out
 
 
 def _profile_complete(st: Any) -> bool:
@@ -328,7 +305,7 @@ def build_state(ctrl: Controller) -> dict[str, Any]:
         {"id": "telegram", "label": "Connect your Telegram bot", "done": ctrl.configured(), "tab": "telegram"},
         {"id": "search", "label": "Choose sites and keywords", "tab": "search",
          "done": has_sites and "keywords" in raw},
-        {"id": "autorun", "label": "Switch on automatic checks", "done": bool(c.auto_run), "tab": "overview"},
+        {"id": "autorun", "label": "Switch on automatic checks", "done": bool(c.auto_run), "tab": "telegram"},
     ]
     return {
         "version": __version__,
@@ -340,7 +317,6 @@ def build_state(ctrl: Controller) -> dict[str, Any]:
         "last_summary": _newest(ctrl.last_summary, st.last_run_summary()),
         "history": st.recent_runs(10),
         "unread_messages": st.unread_total(),
-        "network": _network(ctrl),
         "review": {"pending": st.review_counts().get("pending", 0), "mode": c.unknown_location,
                    "regions_set": bool(c.regions)},
         "checklist": checklist,
@@ -618,7 +594,7 @@ class Api:
         return {"applications": apps, "queue": queue, "all_users": self.admin}
 
     def run(self, _: Any) -> dict[str, Any]:
-        _require(self.ctrl.configured(), "Connect your Telegram bot first (Telegram tab).")
+        _require(self.ctrl.configured(), "Connect your Telegram bot first (Scrape bot settings tab).")
         _require(self.ctrl.request_run(), "A check is already running.", 409)
         time.sleep(0.2)
         return build_state(self.ctrl)
