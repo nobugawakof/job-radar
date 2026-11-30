@@ -81,6 +81,21 @@ undo it by accident.
   session is not moved (the user links their own again).
 - Applications stays on the admin page (everyone's, for oversight).
 
+## "Where to search": one list of links (owner's request)
+- The two checkbox grids (Global / Chinese) plus a hidden "Other sites" box
+  were hard to read. Now one list: paste links (one per line), each row shows
+  `sites.describe()` (kind, detail, `needs` = telegram_login), its status
+  aggregated over the sources it resolves to (`names`), and Remove. Unreadable
+  links are refused on Add with the reason; links fully covered by an
+  existing row (v2ex.com already covers go/jobs) are reported as duplicates.
+- Storage stays `en` (no new key): the dashboard saves the whole list there
+  and clears `cn`; `build_sources` still reads both. `describe` and
+  `resolve` share `_resolve_text`, so the row always matches what a check
+  reads. `describe` never logs (it runs on every state request).
+- Popular sites are one-click buttons (`SUGGESTED_SITES` in web/app.py), hidden
+  once their sources are in the list. "Source status" now only lists sources
+  that don't come from the list (built-in defaults or `[[sources]]` blocks).
+
 ## AI final check, monthly salary, 24-hour times (owner's request)
 - The owner saw many irrelevant jobs. The keyword stage only asks "is a
   keyword mentioned", so "AI" in a sales post's company blurb passed. The AI

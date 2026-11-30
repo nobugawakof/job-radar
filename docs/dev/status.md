@@ -22,6 +22,8 @@ come from the audit the owner works through one item at a time; keep them.
   (the on-page addresses/QR card was removed at the owner's request).
 - Bot tab renamed "Scrape bot settings"; automatic checks moved there from Overview.
 - Backup & restore moved from Overview to its own Backup tab (admin only).
+- Job search "Where to search": paste links (Telegram channels, job pages, feeds), each described with
+  its status; replaces the site checkboxes.
 - AI final check: with AI on, each job about to be sent must match the search (and the optional
   "Describe the jobs you want"); salary floor in USD per month; 24-hour times in the dashboard.
 - Accounts: sign-up/login on `/`, administrator "admin" on its own page `/admin`, Users page (create, restrict,

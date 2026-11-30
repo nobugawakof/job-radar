@@ -115,12 +115,16 @@ a.btn { color: inherit; text-decoration: none; }
 .chip button { border: 0; background: none; color: inherit; cursor: pointer; padding: 0 .3rem; font-size: 1rem; line-height: 1; }
 .chips input { flex: 1; min-width: 8rem; border: 0; background: transparent; padding: .2rem .3rem; outline: none !important; }
 
-.sites { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .45rem; }
-.site { display: flex; gap: .6rem; align-items: flex-start; padding: .55rem .7rem; border: 1px solid var(--line);
-  border-radius: 9px; cursor: pointer; background: var(--panel-2); }
-.site:has(input:checked) { border-color: var(--accent); background: var(--accent-soft); }
-.site input { margin-top: .25rem; accent-color: var(--accent); }
-.site small { display: block; color: var(--muted); }
+.src-add { display: flex; gap: .5rem; align-items: stretch; }
+.src-add textarea { flex: 1; min-width: 0; }
+.src-list { display: flex; flex-direction: column; gap: .45rem; }
+.src-row { display: flex; gap: .7rem; align-items: flex-start; justify-content: space-between; padding: .6rem .75rem;
+  border: 1px solid var(--line); border-radius: 10px; }
+.src-row.src-bad { border-color: var(--bad); }
+.src-main { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: .15rem; }
+.src-head { display: flex; gap: .45rem; align-items: center; flex-wrap: wrap; }
+.src-url { overflow-wrap: anywhere; }
+.src-suggest { display: flex; gap: .35rem; align-items: center; flex-wrap: wrap; }
 
 .choice { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .6rem; }
 .choice label { display: flex; gap: .6rem; padding: .75rem .85rem; border: 1px solid var(--line); border-radius: 10px;
@@ -532,21 +536,17 @@ input[type=password] { width: 100%; }
     <section class="view hidden" data-view="search">
       <div class="view-head"><h2>Job search</h2><p class="muted">Where to look and what counts as a match.</p></div>
 
-      <div class="card">
-        <h3>Sites</h3>
+      <div class="card stack">
+        <h3>Where to search</h3>
+        <p class="muted small">Paste a Telegram channel, a job board page or an RSS feed, one per line. Job Radar works out how to read each one.</p>
+        <div class="src-add">
+          <textarea id="src-new" rows="2" aria-label="Links to add" placeholder="https://t.me/webjobs_Ari&#10;https://v2ex.com/go/jobs"></textarea>
+          <button class="btn primary" type="button" id="src-add-btn">Add</button>
+        </div>
+        <div id="src-problem" class="note warn small hidden"></div>
         <p class="muted small" id="sites-default-note"></p>
-        <div class="label" style="margin:.5rem 0 .35rem">Global</div>
-        <div class="sites" id="sites-en"></div>
-        <div class="label" style="margin:.9rem 0 .35rem">Chinese</div>
-        <div class="sites" id="sites-cn"></div>
-        <details style="margin-top:.9rem">
-          <summary>Other sites or RSS feeds</summary>
-          <div class="grid2" style="margin-top:.6rem">
-            <div class="field"><label for="other-en">Global (one per line)</label><textarea id="other-en" placeholder="https://example.com/jobs.rss"></textarea></div>
-            <div class="field"><label for="other-cn">Chinese (one per line)</label><textarea id="other-cn"></textarea></div>
-          </div>
-          <p class="hint muted small">Feeds (<code>.rss</code>, <code>.xml</code>, <code>/feed</code>) work reliably. Telegram channels: add <code>t.me/channel</code>. Public channels need your Telegram account logged in (Auto-apply tab). Other pages are a best-effort scrape and switch themselves off if they keep failing. LinkedIn, BOSS直聘, 拉勾 and similar sites can't be read.</p>
-        </details>
+        <div class="src-list" id="src-list"></div>
+        <div class="src-suggest" id="src-suggest-wrap"><span class="muted small">Popular:</span><span id="src-suggest"></span></div>
         <div id="sources-status" style="margin-top:.8rem"></div>
       </div>
 
@@ -913,36 +913,79 @@ function chipRender(box, list) {
 }
 
 // ---------------------------------------------------------------- sites
+// "Where to search": one list of links (saved in the `en` setting; `cn` is
+// folded into it). Each entry is described by the server (sites.describe).
+let srcList = [];
+const srcNames = () => new Set(srcList.flatMap((x) => x.names));
+function srcStatus(names) {
+  const rows = S.sources.filter((x) => names.includes(x.name));
+  if (!rows.length) return `<span class="tag">${names.length ? "not checked yet" : ""}</span>`;
+  const off = rows.filter((x) => x.disabled);
+  if (off.length) return `<span class="tag bad">switched off</span> ` + off.map((x) => `<button class="linkbtn" type="button" data-enable="${esc(x.name)}">turn back on</button>`).join(" ");
+  const failed = Math.max(...rows.map((x) => x.failures || 0));
+  if (failed) return `<span class="tag warn">${failed} failed check${failed > 1 ? "s" : ""}</span>`;
+  const last = rows.map((x) => x.last_success).filter(Boolean).sort().pop();
+  return last ? `<span class="tag ok">working</span> <span class="small muted">last read ${esc(rel(last))}</span>` : `<span class="tag">not checked yet</span>`;
+}
 function renderSites(force) {
-  for (const lang of ["en", "cn"]) {
-    const list = cfg(lang) || [], known = S.known_sites[lang];
-    const norm = (u) => u.replace(/^https?:\/\//, "").replace(/^www\./, "").replace(/\/$/, "").toLowerCase();
-    const knownSet = new Set(known.map((s) => norm(s.url)));
-    if (force || !(lang in dirty)) {
-      $(`#sites-${lang}`).innerHTML = known.map((s) => `<label class="site"><input type="checkbox" data-site="${lang}" value="${esc(s.url)}" ${list.map(norm).includes(norm(s.url)) ? "checked" : ""}><span><b>${esc(s.label)}</b><small>${esc(s.note)}</small></span></label>`).join("");
-      const other = $(`#other-${lang}`); if (force || other !== document.activeElement) other.value = list.filter((u) => !knownSet.has(norm(u))).join("\n");
-    }
-  }
-  $$("[data-site]").forEach((el) => el.onchange = () => sitesChanged(el.dataset.site));
-  $("#sites-default-note").textContent = S.using_default_sources
-    ? "Nothing selected yet, so 3 built-in sources are used (Bluesky, Hacker News, We Work Remotely)." : "Tick the sites to search. Everything is searched together.";
+  if (force || !("en" in dirty || "cn" in dirty)) srcList = (S.search_list || []).slice();
+  const saved = new Set((S.search_list || []).map((x) => x.input));
+  const loggedIn = !!(S.apply && S.apply.telegram_session);
+  $("#src-list").innerHTML = srcList.map((x, i) => {
+    const status = !x.ok ? `<span class="tag bad">can't be read</span>` : saved.has(x.input) ? srcStatus(x.names) : `<span class="tag info">new: save to use</span>`;
+    const need = x.ok && x.needs === "telegram_login" && !loggedIn
+      ? `<div class="small" style="color:var(--warn)">Reading a channel needs the Telegram login under Auto-apply → Telegram access.</div>` : "";
+    return `<div class="src-row${x.ok ? "" : " src-bad"}"><div class="src-main"><div class="src-head"><b>${esc(x.kind)}</b>${status}</div>`
+      + `<span class="mono small src-url">${esc(x.input)}</span><span class="small muted">${esc(x.detail)}</span>${need}</div>`
+      + `<button class="btn small" type="button" data-src-remove="${i}">Remove</button></div>`;
+  }).join("");
+  $("#src-list").classList.toggle("hidden", !srcList.length);
+  $$("[data-src-remove]").forEach((b) => b.onclick = () => { srcList.splice(Number(b.dataset.srcRemove), 1); srcChanged(); });
+  $$("#src-list [data-enable]").forEach((b) => b.onclick = () => busy(b, async () => { S = await api("POST", "/api/sources/enable", { name: b.dataset.enable }); render(); toast("Turned back on."); }));
+  const have = srcNames();
+  const sugg = (S.suggested_sites || []).filter((x) => !x.names.every((n) => have.has(n)));
+  $("#src-suggest").innerHTML = sugg.map((x) => `<button class="btn small" type="button" data-src-suggest="${esc(x.url)}">+ ${esc(x.label)}</button>`).join("");
+  $("#src-suggest-wrap").classList.toggle("hidden", !sugg.length);
+  $$("[data-src-suggest]").forEach((b) => b.onclick = () => busy(b, () => srcAdd([b.dataset.srcSuggest])));
+  $("#sites-default-note").textContent = srcList.length ? "" : "Nothing added yet, so 3 built-in sources are used: Hacker News, We Work Remotely and Bluesky.";
+  $("#sites-default-note").classList.toggle("hidden", !!srcList.length);
 }
-function sitesChanged(lang) {
-  const picked = $$(`[data-site=${lang}]`).filter((x) => x.checked).map((x) => x.value);
-  const other = $(`#other-${lang}`).value.split("\n").map((x) => x.trim()).filter(Boolean);
-  setDirty(lang, [...picked, ...other]);
+function srcChanged() {
+  setDirty("en", srcList.map((x) => x.input));
+  if ((S.config.cn || []).length) setDirty("cn", []);
+  renderSites();
 }
-for (const lang of ["en", "cn"]) $(`#other-${lang}`).addEventListener("input", () => sitesChanged(lang));
+async function srcAdd(lines) {
+  const have = srcNames(), inputs = new Set(srcList.map((x) => x.input.toLowerCase()));
+  const wanted = [...new Set(lines.map((x) => x.trim()).filter(Boolean))].filter((x) => !inputs.has(x.toLowerCase()));
+  if (!wanted.length) return 0;
+  const { links } = await api("POST", "/api/sources/describe", { links: wanted });
+  const bad = links.filter((x) => !x.ok), dup = links.filter((x) => x.ok && x.names.every((n) => have.has(n)));
+  const good = links.filter((x) => x.ok && !dup.includes(x));
+  srcList.push(...good);
+  const msgs = bad.map((x) => `${x.input}: ${x.detail}`).concat(dup.map((x) => `${x.input}: already in the list.`));
+  $("#src-problem").innerHTML = msgs.map(esc).join("<br>");
+  $("#src-problem").classList.toggle("hidden", !msgs.length);
+  if (good.length) srcChanged();
+  return good.length;
+}
+$("#src-add-btn").addEventListener("click", (e) => busy(e.currentTarget, async () => {
+  const box = $("#src-new"), n = await srcAdd(box.value.split(/[\n,，\s]+/));
+  if (n) { box.value = ""; toast(`Added ${n}. Save to start searching ${n > 1 ? "them" : "it"}.`); }
+}));
+$("#src-new").addEventListener("keydown", (e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) $("#src-add-btn").click(); });
 
 function renderSourceStatus() {
-  const rows = S.sources.map((s) => {
+  const listed = new Set((S.search_list || []).flatMap((x) => x.names));
+  const others = S.sources.filter((s) => !listed.has(s.name));
+  const rows = others.map((s) => {
     const tag = s.disabled ? `<span class="tag bad">switched off</span> <button class="linkbtn" data-enable="${esc(s.name)}">turn back on</button>`
       : s.failures ? `<span class="tag warn">${s.failures} failed check${s.failures > 1 ? "s" : ""}</span>`
       : s.last_success ? `<span class="tag ok">working</span>` : `<span class="tag">not checked yet</span>`;
     return `<tr><td>${esc(s.name)}</td><td class="muted small">${esc(s.type)}</td><td>${tag}</td><td class="muted small">${s.last_success ? rel(s.last_success) : ""}</td></tr>`;
   }).join("");
-  $("#sources-status").innerHTML = S.sources.length ? `<details><summary>Source status (${S.sources.length})</summary><div class="tablewrap"><table><tbody>${rows}</tbody></table></div></details>` : "";
-  $$("[data-enable]").forEach((b) => b.onclick = () => busy(b, async () => { S = await api("POST", "/api/sources/enable", { name: b.dataset.enable }); render(); toast("Turned back on."); }));
+  $("#sources-status").innerHTML = others.length ? `<details><summary>${S.using_default_sources ? "Built-in sources" : "Sources from the config file"} (${others.length})</summary><div class="tablewrap"><table><tbody>${rows}</tbody></table></div></details>` : "";
+  $$("#sources-status [data-enable]").forEach((b) => b.onclick = () => busy(b, async () => { S = await api("POST", "/api/sources/enable", { name: b.dataset.enable }); render(); toast("Turned back on."); }));
 }
 
 // -------------------------------------------------------------- overview

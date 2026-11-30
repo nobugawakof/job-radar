@@ -71,7 +71,8 @@ Your browser opens the dashboard, which walks you through three steps:
 1. **Scrape bot settings.** Create a bot with @BotFather, paste its token, press
    **Start** in your bot, then click **Find my chat**. No need to look up your
    chat id by hand.
-2. **Job search.** Tick the sites to search and type your keywords.
+2. **Job search.** Under **Where to search**, paste the places to search (a
+   Telegram channel, a job board page, an RSS feed), and type your keywords.
 3. **Switch on automatic checks** at the bottom of **Scrape bot settings**
    (and choose how often: every 1–24 hours).
 
@@ -284,9 +285,25 @@ export JOBRADAR_TELEGRAM_CHAT_ID=987654321
 
 ## Sources
 
-**Just list the sites you want** in two arrays — `en` (global/English) and `cn`
-(Chinese). The split is only for your own tidiness; both are searched together.
-Each URL is turned into the right kind of source automatically:
+**On the dashboard:** Job search → **Where to search**. Paste one or more links,
+one per line, and click **Add**, for example:
+
+```
+https://t.me/webjobs_Ari
+https://v2ex.com/go/jobs
+https://remoteok.com/remote-dev-jobs.rss
+```
+
+Each link gets a row saying what Job Radar will read it as (Telegram channel,
+V2EX node, Reddit, Hacker News, feed, or web page), whether it's working
+(working / failed checks / switched off, with **turn back on**), and a
+**Remove** button. A link that can't be read (an invite link, BOSS直聘,
+LinkedIn…) isn't added; the page says why. **Popular** buttons add common
+sources in one click. Save to start searching the new ones.
+
+**In `config.toml`** the same list is the `en` array (an older `cn` array is
+still read, and the dashboard folds it into `en` when you save). Each URL is
+turned into the right kind of source automatically:
 
 ```toml
 en = [
@@ -358,7 +375,7 @@ new source is one class implementing the `Collector` interface.
 A transient HTTP error (including a one-off `403`) is treated as a retryable
 failure, not a permanent block — a single blip won't kill a source. If a source
 does get disabled after repeated failures, turn it back on from the dashboard
-(**Job search → Source status**). To reset everything, delete `jobradar.db`;
+(**Job search → Where to search**, "turn back on"). To reset everything, delete `jobradar.db`;
 you'll only risk re-sending recent postings once.
 
 The **HN** source specifically reads the current monthly *"Ask HN: Who is

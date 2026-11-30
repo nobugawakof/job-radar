@@ -47,7 +47,7 @@ def _safe_name(host: str) -> str:
     return re.sub(r"[^a-z0-9]+", "-", host).strip("-")[:24] or "site"
 
 
-def _resolve_one(host: str, base: str, path: str, raw: str) -> list[dict[str, Any]]:
+def _resolve_one(host: str, base: str, path: str, raw: str, quiet: bool = False) -> list[dict[str, Any]]:
     if host == "news.ycombinator.com" or base == "ycombinator.com":
         return [{"name": "hackernews", "type": "hn", "tier": "A", "classifier_prior": 1.0}]
 
@@ -91,7 +91,8 @@ def _resolve_one(host: str, base: str, path: str, raw: str) -> list[dict[str, An
         name = parts[0] if parts else ""
         if re.fullmatch(r"[A-Za-z][A-Za-z0-9_]{3,31}", name) and name.lower() not in ("joinchat", "addstickers"):
             return [{"name": f"tg-{name.lower()}", "type": "telegram", "tier": "A", "channel": name}]
-        log.warning("skipping %s — only public channel links (t.me/<channel>) can be read", raw)
+        if not quiet:
+            log.warning("skipping %s — only public channel links (t.me/<channel>) can be read", raw)
         return []
 
     if base in ("x.com", "twitter.com"):
@@ -109,6 +110,61 @@ def _resolve_one(host: str, base: str, path: str, raw: str) -> list[dict[str, An
     return [{"name": _safe_name(host), "type": "scrape", "tier": "B", "url": url}]
 
 
+def _resolve_text(raw: str, *, quiet: bool = False) -> tuple[list[dict[str, Any]], str]:
+    """Sources for one link, and why there are none (when there are none)."""
+    text = str(raw).strip()
+    if re.fullmatch(r"@[A-Za-z][A-Za-z0-9_]{3,31}", text):  # "@remote_jobs" = a Telegram channel
+        text = "t.me/" + text[1:]
+    host, base, path = _parse(text)
+    if base in UNSUPPORTED or host in UNSUPPORTED:
+        name = UNSUPPORTED.get(base) or UNSUPPORTED.get(host)
+        if not quiet:
+            log.warning("skipping %s — %s is not supported (JavaScript/login-walled; "
+                        "no free way to read its job posts)", raw, name)
+        return [], f"{name} can't be read: its job pages need a login or JavaScript."
+    if not host or "." not in host:
+        return [], "Not a link. Paste a web address (https://…), a Telegram channel (t.me/name or @name) or a feed."
+    found = _resolve_one(host, base, path, text, quiet)
+    if not found and base in ("t.me", "telegram.me", "telegram.dog"):
+        return [], "Only public channel links can be read (t.me/name), not invite links."
+    return found, ""
+
+
+def describe(raw: str) -> dict[str, Any]:
+    """What Job Radar will do with one link, for the dashboard's list."""
+    sources, problem = _resolve_text(raw, quiet=True)
+    out: dict[str, Any] = {"input": str(raw).strip(), "ok": bool(sources), "kind": "", "detail": problem,
+                           "names": [s["name"] for s in sources], "needs": ""}
+    if not sources:
+        out["kind"] = "Can't be read"
+        return out
+    s = sources[0]
+    name, typ = s["name"], s["type"]
+    if typ == "hn":
+        out.update(kind="Hacker News", detail="The monthly “Who is hiring?” thread.")
+    elif typ == "telegram":
+        out.update(kind="Telegram channel", detail="@" + s["channel"], needs="telegram_login")
+    elif typ == "twitter":
+        out.update(kind="X (Twitter)", detail="Needs a paid X API key (x_bearer_token in config.toml).")
+    elif typ == "bluesky":
+        out.update(kind="Bluesky", detail="Searches “" + s.get("query", "") + "”.")
+    elif name.startswith("v2ex-"):
+        nodes = [n[5:] for n in out["names"]]
+        out.update(kind="V2EX", detail=("Nodes " + " and ".join(nodes) if len(nodes) > 1 else "Node " + nodes[0])
+                   + (", read as feeds." if len(nodes) > 1 else ", read as a feed."))
+    elif name.startswith("reddit-"):
+        out.update(kind="Reddit", detail="r/" + name[7:] + ", read as a feed.")
+    elif name == "weworkremotely":
+        out.update(kind="We Work Remotely", detail="Remote programming jobs feed.")
+    elif name == "ruby-china":
+        out.update(kind="Ruby China", detail="Topics feed.")
+    elif typ == "rss":
+        out.update(kind="Feed", detail="RSS/Atom feed: reliable.")
+    else:
+        out.update(kind="Web page", detail="Read on a best-effort basis; switched off automatically if it keeps failing.")
+    return out
+
+
 def resolve(urls: list[str]) -> list[dict[str, Any]]:
     """Resolve a list of site URLs into source definitions, de-duplicated."""
     out: list[dict[str, Any]] = []
@@ -116,15 +172,7 @@ def resolve(urls: list[str]) -> list[dict[str, Any]]:
     for raw in urls:
         if not raw or not str(raw).strip():
             continue
-        text = str(raw).strip()
-        if re.fullmatch(r"@[A-Za-z][A-Za-z0-9_]{3,31}", text):  # "@remote_jobs" = a Telegram channel
-            text = "t.me/" + text[1:]
-        host, base, path = _parse(text)
-        if base in UNSUPPORTED or host in UNSUPPORTED:
-            log.warning("skipping %s — %s is not supported (JavaScript/login-walled; "
-                        "no free way to read its job posts)", raw, UNSUPPORTED.get(base, host))
-            continue
-        for src in _resolve_one(host, base, path, text):
+        for src in _resolve_text(str(raw))[0]:
             if src["name"] in seen:
                 continue
             seen.add(src["name"])

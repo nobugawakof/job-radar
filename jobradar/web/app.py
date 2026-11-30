@@ -53,21 +53,19 @@ INDEX = Path(__file__).with_name("index.html")
 MAX_JSON = 1_000_000
 MAX_RESUME = 10_000_000
 
-KNOWN_SITES = {
-    "en": [
-        {"url": "news.ycombinator.com", "label": "Hacker News", "note": "monthly “Who is hiring?” thread"},
-        {"url": "weworkremotely.com", "label": "We Work Remotely", "note": "remote programming jobs"},
-        {"url": "reddit.com/r/forhire", "label": "r/forhire", "note": "Reddit"},
-        {"url": "reddit.com/r/remotejs", "label": "r/remotejs", "note": "remote JavaScript"},
-        {"url": "reddit.com/r/remotepython", "label": "r/remotepython", "note": "remote Python"},
-        {"url": "reddit.com/r/RemoteJobs", "label": "r/RemoteJobs", "note": "general remote"},
-        {"url": "bsky.app", "label": "Bluesky", "note": "search “hiring remote”"},
-    ],
-    "cn": [
-        {"url": "v2ex.com", "label": "V2EX", "note": "酷工作 + 远程"},
-        {"url": "ruby-china.org", "label": "Ruby China", "note": "topics feed"},
-    ],
-}
+# One-click suggestions under "Where to search" (any other link can be pasted).
+SUGGESTED_SITES = [
+    {"url": "https://news.ycombinator.com", "label": "Hacker News"},
+    {"url": "https://weworkremotely.com", "label": "We Work Remotely"},
+    {"url": "https://www.reddit.com/r/forhire", "label": "r/forhire"},
+    {"url": "https://www.reddit.com/r/remotejs", "label": "r/remotejs"},
+    {"url": "https://www.reddit.com/r/remotepython", "label": "r/remotepython"},
+    {"url": "https://www.reddit.com/r/RemoteJobs", "label": "r/RemoteJobs"},
+    {"url": "https://v2ex.com/go/jobs", "label": "V2EX 酷工作"},
+    {"url": "https://v2ex.com/go/remote", "label": "V2EX 远程"},
+    {"url": "https://ruby-china.org", "label": "Ruby China"},
+    {"url": "https://bsky.app", "label": "Bluesky"},
+]
 
 
 def _placeholder(v: Any) -> bool:
@@ -267,6 +265,12 @@ def build_user_state(ctrl: Controller, user: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def _describe_link(url: str) -> dict[str, Any]:
+    from ..sites import describe
+
+    return describe(url)
+
+
 def _profile_complete(st: Any) -> bool:
     from ..resume import profile as prof
 
@@ -321,7 +325,8 @@ def build_state(ctrl: Controller) -> dict[str, Any]:
                    "regions_set": bool(c.regions)},
         "checklist": checklist,
         "config": values, "secrets": secrets_info,
-        "known_sites": KNOWN_SITES,
+        "suggested_sites": [{**s, "names": _describe_link(s["url"])["names"]} for s in SUGGESTED_SITES],
+        "search_list": [_describe_link(u) for u in list(c.en) + list(c.cn)],
         "sources": sources, "using_default_sources": not has_sites,
         "recent": st.recent_jobs(50), "sent_total": st.sent_count(),
         "apply": {
@@ -476,6 +481,7 @@ class Api:
             ("POST", "/api/users/delete"): self.users_delete,
             ("POST", "/api/users/password"): self.users_password,
             ("POST", "/api/users/adopt"): self.users_adopt,
+            ("POST", "/api/sources/describe"): self.sources_describe,
             ("POST", "/api/bot/link"): self.bot_link,
             ("POST", "/api/bot/unlink"): self.bot_unlink,
             ("GET", "/api/applications"): self.applications,
@@ -598,6 +604,12 @@ class Api:
         _require(self.ctrl.request_run(), "A check is already running.", 409)
         time.sleep(0.2)
         return build_state(self.ctrl)
+
+    def sources_describe(self, body: dict[str, Any]) -> dict[str, Any]:
+        """What each pasted link will be read as, before it's saved."""
+        links = body.get("links")
+        _require(isinstance(links, list) and len(links) <= 200, "links must be a list")
+        return {"links": [_describe_link(str(u)[:500]) for u in links if str(u).strip()]}
 
     def source_enable(self, body: dict[str, Any]) -> dict[str, Any]:
         _require(not self.ctrl.running, "Wait for the current check to finish.", 409)
