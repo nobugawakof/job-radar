@@ -811,6 +811,11 @@ class State:
         return {r["status"]: r["n"] for r in self._q(
             "SELECT status, COUNT(*) AS n FROM applications WHERE user_id = ? GROUP BY status", (self.user_id,))}
 
+    def application_counts_all(self) -> dict[str, int]:
+        """Everyone's applications by status (the administrator's Overview)."""
+        return {r["status"]: r["n"] for r in self._q(
+            "SELECT status, COUNT(*) AS n FROM applications GROUP BY status")}
+
     # ------------------------------------------------------- apply queue
     def queue_has(self, fingerprint: str) -> bool:
         return self._one("SELECT 1 FROM apply_queue WHERE user_id = ? AND fingerprint = ?",

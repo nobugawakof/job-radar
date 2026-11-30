@@ -289,7 +289,7 @@ def build_state(ctrl: Controller) -> dict[str, Any]:
         sources.append({"name": sdef["name"], "type": sdef["type"], "tier": sdef.get("tier", "A"),
                         "url": sdef.get("url", ""), "disabled": bool(info.get("disabled")),
                         "failures": info.get("failures", 0), "last_success": info.get("last_success")})
-    counts = st.application_counts()  # sent / dry_run / skipped_fit / skipped_cooldown / failed
+    counts = st.application_counts_all()  # every user's: sent / dry_run / skipped_fit / skipped_cooldown / failed
     has_sites = bool(c.en or c.cn or raw.get("sources"))
     return {
         "version": __version__,

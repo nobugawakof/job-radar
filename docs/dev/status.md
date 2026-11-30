@@ -22,7 +22,7 @@ come from the audit the owner works through one item at a time; keep them.
   (the on-page addresses/QR card was removed at the owner's request).
 - Bot tab renamed "Scrape bot settings"; automatic checks moved there from Overview.
 - Backup & restore moved from Overview to its own Backup tab (admin only).
-- Auto-apply tab removed; its mode switch is on the AI tab.
+- Auto-apply tab removed; its mode switch is on the AI tab. Applications tab is users-only.
 - Telegram on the user side: each user's own API ID/hash on My Telegram; public channels read through the
   t.me/s web preview (no admin login); the admin page has no Telegram card.
 - Remote jobs only, always (the switch is gone). Every tab cut to its inputs and results. Auto-apply tab: Mode + Telegram access (2-3 pages, Letter, Chinese fixed). Fit bar 90+, scored on the

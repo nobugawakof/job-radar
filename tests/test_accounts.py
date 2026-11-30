@@ -273,6 +273,13 @@ class AdminTests(Server):
         self.assertEqual(self.state.for_user(uid).get_profile(), {})
         self.assertIsNone(self.state.user_by_name("carol"))
 
+    def test_overview_counts_everyones_applications(self):
+        self.signup("ann")
+        uid = self.state.user_by_name("ann")["id"]
+        self.state.for_user(uid).finish_application("fp1", {"status": "sent", "mode": "auto", "at": utcnow().isoformat()})
+        st = self.call("GET", "/api/state", cookie=self.admin)[1]
+        self.assertEqual(st["apply"]["counts"].get("sent"), 1)
+
     def test_reset_password(self):
         self.signup("dan", "password123")
         uid = self.state.user_by_name("dan")["id"]

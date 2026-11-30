@@ -81,6 +81,13 @@ undo it by accident.
   session is not moved (the user links their own again).
 - Applications stays on the admin page (everyone's, for oversight).
 
+## No Applications tab on the admin page (owner's request)
+- The admin doesn't apply, so its Queue was always empty and the all-users
+  list wasn't wanted. The tab is user-only (`data-user-only`); the admin
+  Overview's Applications tile counts everyone's (`State.application_counts_all`),
+  and the Users page keeps each user's "Sent". `/api/applications` still
+  returns all users' rows for the admin (unused by the page).
+
 ## No Auto-apply tab: its Off / Dry run / Auto switch is on the AI tab (owner's request)
 - After the Telegram card left, the tab held only the mode, and auto-apply
   needs AI anyway, so the "Auto-apply" card sits under the AI settings. The

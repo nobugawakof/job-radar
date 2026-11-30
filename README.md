@@ -78,7 +78,8 @@ Your browser opens the dashboard. Set it up in three steps:
 
 Optional: the **AI** tab (paste a free Gemini key, then click **Test**), which
 also holds the **Auto-apply** switch (Off / Dry run / Auto; it needs AI).
-**Applications** and **Activity** show what happened and why.
+**Activity** shows what happened and why; each user sees their own
+applications on their **Applications** tab.
 
 The dashboard shows only the settings you need. Less common ones are set in
 `config.toml` and keep their values: applications per day (`apply_daily_cap`),
@@ -162,9 +163,10 @@ Telegram account, job alerts, applications and conversations.
 - Upgrading from a version where the administrator was `kof311`: that account
   becomes `admin`, with the same data and password.
 - The administrator page is for **settings and management only**: the bot,
-  job search, AI keys, auto-apply settings, review queue, activity,
-  everyone's applications, and the **Users** page. It has no Profile or
-  Messages, and the administrator doesn't apply for jobs. To job-hunt
+  job search, AI keys and the auto-apply switch, review queue, activity, and
+  the **Users** page (with each user's sent count; the Overview counts
+  everyone's applications). It has no Profile, Messages or Applications, and
+  the administrator doesn't apply for jobs. To job-hunt
   yourself, create a general account on `/` like everyone else.
 - The administrator has no Telegram login: public job channels are read
   through Telegram's public web preview, and each user links their own account.
