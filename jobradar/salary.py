@@ -244,6 +244,21 @@ def parse_salary(text: str) -> Salary:
 _PERIOD_FACTOR = {"hour": 2080.0, "day": 260.0, "week": 52.0, "year": 1.0}
 
 
+def monthly_usd(salary: Salary) -> float | None:
+    """Rough monthly USD of the top of the range, or None when the amount or
+    its pay period can't be told. Monthly pay is taken as stated (a 13th or
+    14th month's pay, 14薪, isn't spread over the year); other periods are
+    converted to a year and divided by 12."""
+    amount = salary.max or salary.min
+    if amount is None or salary.period is None:
+        return None
+    rate = USD_RATES.get((salary.currency or "USD").upper(), 1.0)
+    if salary.period == "month":
+        return amount * rate
+    factor = _PERIOD_FACTOR.get(salary.period)
+    return amount * factor * rate / 12 if factor else None
+
+
 def annual_usd(salary: Salary) -> float | None:
     """Rough annual USD of the top of the range, or None when the amount or
     its pay period can't be told (then the salary filter doesn't judge it)."""

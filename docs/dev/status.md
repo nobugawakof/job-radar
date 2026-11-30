@@ -22,6 +22,8 @@ come from the audit the owner works through one item at a time; keep them.
   (the on-page addresses/QR card was removed at the owner's request).
 - Bot tab renamed "Scrape bot settings"; automatic checks moved there from Overview.
 - Backup & restore moved from Overview to its own Backup tab (admin only).
+- AI final check: with AI on, each job about to be sent must match the search (and the optional
+  "Describe the jobs you want"); salary floor in USD per month; 24-hour times in the dashboard.
 - Accounts: sign-up/login on `/`, administrator "admin" on its own page `/admin`, Users page (create, restrict,
   delete, new password), per-user profile/Telegram/alerts/auto-apply/messages.
 - Admin page is settings and management only; the admin doesn't apply; "Move to this account" hands the
@@ -34,7 +36,7 @@ come from the audit the owner works through one item at a time; keep them.
 |---|---|
 | V1 | Telegram bot: sending jobs, "Find my chat", review buttons |
 | V2 | Telegram account: login, applying, reading channels, **conversation sync and replies** |
-| V3 | Gemini and Claude calls, including Chinese drafts, **résumé tailoring and résumé import** |
+| V3 | Gemini and Claude calls, including Chinese drafts, **résumé tailoring and résumé import**, and **the final match check (how strict it is on real posts)** |
 | V4 | SMTP email |
 | V5 | Live sites (HN, WeWorkRemotely, Reddit, V2EX, Ruby China, Bluesky; Bluesky search may need a login) |
 | V6 | The Windows .exe on real Windows, **including finding Microsoft YaHei/SimHei for the résumé PDF** |

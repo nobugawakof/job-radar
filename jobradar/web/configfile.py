@@ -44,10 +44,11 @@ SECTIONS: list[tuple[str, list[str]]] = [
      ["telegram_bot_token", "telegram_chat_id"]),
     ("Sites to search", ["en", "cn"]),
     ("What you want",
-     ["keywords", "exclude_keywords", "remote_only", "regions", "unknown_location", "review_expiry_days", "min_salary_usd",
+     ["keywords", "exclude_keywords", "remote_only", "regions", "unknown_location", "review_expiry_days", "min_salary_usd_month",
       "require_salary", "max_posting_age_days", "repost_window_days"]),
     ("Schedule", ["auto_run", "run_interval_hours", "max_messages_per_run"]),
-    ("AI (optional)", ["use_ai", "ai_provider", "ai_model", "gemini_api_key", "anthropic_api_key"]),
+    ("AI (optional)", ["use_ai", "ai_provider", "ai_model", "gemini_api_key", "anthropic_api_key",
+                       "ai_match_description"]),
     ("Auto-apply (optional)",
      ["apply_mode", "apply_channels", "applicant_name", "resume_source", "resume_page_size", "resume_max_pages",
       "resume_font_path",
@@ -151,6 +152,8 @@ def apply_changes(raw: dict[str, Any], changes: dict[str, Any]) -> dict[str, Any
     out = dict(raw)
     if "unknown_location" in changes:
         out.pop("send_unknown_location", None)  # replaced by unknown_location
+    if "min_salary_usd_month" in changes:
+        out.pop("min_salary_usd", None)         # the old yearly floor, replaced by a monthly one
     for key, value in changes.items():
         v = coerce(key, value)
         if v is None:

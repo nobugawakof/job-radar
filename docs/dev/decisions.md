@@ -81,6 +81,26 @@ undo it by accident.
   session is not moved (the user links their own again).
 - Applications stays on the admin page (everyone's, for oversight).
 
+## AI final check, monthly salary, 24-hour times (owner's request)
+- The owner saw many irrelevant jobs. The keyword stage only asks "is a
+  keyword mentioned", so "AI" in a sales post's company blurb passed. The AI
+  enrichment call (already made once per job about to be sent) now also
+  returns `matches_search` + `mismatch_reason`, judged against the search
+  built by `Pipeline._search_criteria()` (keywords, exclude words, remote,
+  regions, monthly floor, `ai_match_description`). No extra API call. Only an
+  explicit `false` drops a job; AI failure keeps it (rules decide). The post
+  is marked untrusted in the prompt. Dropped jobs are logged with the reason
+  and counted with the AI vetoes (`rejected.by AI` in the run summary).
+- It still runs only on jobs about to be sent (after the per-check cap), so a
+  check can send fewer than the cap; the rest go next time.
+- Salary floor is monthly (`min_salary_usd_month`), compared with
+  `salary.monthly_usd`: monthly pay as stated (14薪 not spread, as a Chinese
+  job seeker reads 月薪), other periods via a year / 12. The old yearly
+  `min_salary_usd` is converted on load (÷ 12) and removed from config.toml
+  the next time the floor is saved.
+- The dashboard always shows times in 24-hour form (`hourCycle: "h23"`),
+  whatever the browser's locale. Bot messages contain no clock times.
+
 ## Port 80, open to every network (owner's request)
 - The owner's server is an AWS Windows VM reached over the internet; the
   private 10.x address, an unopened security-group port and Windows Firewall

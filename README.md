@@ -371,7 +371,26 @@ job-seeker posts.
 Off by default — **the bot works fully without it.** When on, each posting
 *about to be sent* is enriched into cleaner fields plus separate
 **Responsibilities / Requirements** lists — the parts rule-based parsing can't
-reliably split out of free-form text. Two providers:
+reliably split out of free-form text.
+
+**The AI is also the final check.** In the same call it decides whether the
+job really matches your search, and drops it when it doesn't:
+- not an employer hiring (job seekers, "for hire" freelancers, ads);
+- the role is in another field (sales, marketing, recruiting, support…) and a
+  keyword like "AI" or "backend" only appears in passing (the company's
+  product, its tech stack);
+- it clearly breaks a filter: on-site/hybrid when you want remote, hiring
+  only outside your regions, pay clearly below your monthly floor.
+
+It judges against your keywords, "Never send" words, remote switch, regions,
+salary floor and, best of all, **Describe the jobs you want** on the Job
+search tab (`ai_match_description`), e.g. "Backend or full-stack developer
+(Python, Go, Node.js), remote. No sales, marketing or support roles." Missing
+information is never a reason to drop a job, and when the AI is unsure or
+unavailable the job is kept. Each dropped job is logged on the Activity tab
+with the AI's reason, and the Overview's last check counts them ("N by AI").
+Keyword filters alone can't tell what a job is mainly about, so with AI off
+loosely related jobs do get through. Two providers:
 
 **Google Gemini — has a free tier** (recommended). Get a key at
 [aistudio.google.com/apikey](https://aistudio.google.com/apikey):
@@ -684,8 +703,12 @@ these stages, in order; a posting must pass all the ones you've configured:
    fintech", "customers worldwide" or 全球领先 don't count. Neither does anything
    limited to a place: "anywhere in the US", "Remote within Canada", "US only",
    "must be based in the UK", 国内远程. On-site and hybrid jobs never count.
-4. **Salary** — set `min_salary_usd` to drop jobs whose stated pay is below
-   your floor, roughly converted to annual US dollars. Job Radar reads:
+4. **Salary** — set `min_salary_usd_month` to drop jobs whose stated pay is
+   below your floor, in **US dollars a month**. Monthly pay (月薪) is compared
+   as stated, without spreading a 13th/14th month (14薪) over the year; yearly,
+   daily and hourly pay is converted to a month (a year ÷ 12, 260 working
+   days, 2,080 hours). Other currencies are roughly converted. An older
+   yearly `min_salary_usd` is read as a twelfth of it. Job Radar reads:
    - **Currencies:** $, €, £, HK$, S$, A$, C$, NT$, RM, ₱, ₹, ¥/￥, and codes
      like HKD, SGD, CNY or MYR. ¥ is yuan or yen depending on where the job is.
    - **Chinese formats:** 月薪 20-30K, ·14薪 or 16薪 (paid months per year),
@@ -697,7 +720,7 @@ these stages, in order; a posting must pass all the ones you've configured:
    ("Salary: $8,000"), the job isn't judged on pay rather than guessed at.
    Jobs that don't state a salary pass too, unless you set
    `require_salary = true`, which only sends jobs that state one. Leave
-   `min_salary_usd = 0` and `require_salary = false` to skip this stage.
+   `min_salary_usd_month = 0` and `require_salary = false` to skip this stage.
    Exchange rates are approximate (`jobradar/salary.py`).
 
 Postings older than `max_posting_age_days` (default 15) are skipped as well.

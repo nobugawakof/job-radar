@@ -90,7 +90,8 @@ class RunSummary:
             "review": self.queued_review,
             "rejected": {"keyword": self.rejected_keyword, "excluded": self.rejected_excluded,
                          "remote": self.rejected_remote, "region": self.rejected_region,
-                         "salary": self.rejected_salary, "old": self.skipped_old},
+                         "salary": self.rejected_salary, "old": self.skipped_old,
+                         "by AI": self.rejected_ai},
             "sources": per, "alerts": [redact(a) for a in self.alerts],
             "apply": asdict(self.apply) if self.apply is not None else None,
         }
@@ -139,7 +140,7 @@ class Pipeline:
         # Classify → extract → filter.
         kept: list[Posting] = []
         settings = Settings(keywords=self.config.keywords, remote_only=self.config.remote_only,
-                            regions=self.config.regions, min_salary_usd=self.config.min_salary_usd,
+                            regions=self.config.regions, min_salary_usd_month=self.config.min_salary_usd_month,
                             require_salary=self.config.require_salary,
                             exclude_keywords=self.config.exclude_keywords,
                             unknown_location=self.config.unknown_location)
@@ -213,8 +214,10 @@ class Pipeline:
         fresh.sort(key=lambda p: p.posted_at)
         # Optional AI enrichment — only for the postings we're about to send, so
         # the API is called at most once per delivered posting. As well as
-        # cleaning fields, the AI vetoes anything that isn't an employer hiring
-        # (job-seekers, "for hire" freelancers, ads) that the rules let through.
+        # cleaning fields, the AI is the final check: it vetoes anything that
+        # isn't an employer hiring (job-seekers, "for hire" freelancers, ads) and
+        # anything that doesn't really match the search (a keyword mentioned
+        # in passing, a role in another field) that the rules let through.
         if self.config.use_ai and self._ai_key():
             surviving: list[Posting] = []
             for p in fresh:
@@ -536,21 +539,48 @@ class Pipeline:
             return self.config.gemini_api_key
         return self.config.anthropic_api_key
 
+    def _search_criteria(self) -> str:
+        """The owner's search as plain text, for the AI's final check."""
+        c = self.config
+        lines = []
+        if (c.ai_match_description or "").strip():
+            lines.append("In their words: " + c.ai_match_description.strip()[:1000])
+        if c.keywords:
+            lines.append("Roles or fields they want (the job should mainly be one of these): "
+                         + ", ".join(c.keywords))
+        if c.exclude_keywords:
+            lines.append("Never send jobs that are about: " + ", ".join(c.exclude_keywords))
+        if c.remote_only:
+            lines.append("Remote jobs only (not on-site, not hybrid).")
+        if c.regions:
+            lines.append("They live in / can work from: " + ", ".join(c.regions)
+                         + " (worldwide remote is fine).")
+        if c.min_salary_usd_month:
+            lines.append(f"Minimum pay: about {c.min_salary_usd_month} US dollars a month "
+                         "(only judge this when the post states pay).")
+        return "\n".join("- " + x for x in lines)
+
     def _enrich(self, p: Posting) -> bool:
         """Enrich a posting with the configured AI provider. Returns False to
-        VETO the posting (the AI judged it not an employer job posting), True to
-        keep it. On any AI failure the posting is kept unchanged (True)."""
+        VETO the posting (the AI judged it not an employer job posting, or not
+        a match for the search), True to keep it. On any AI failure the posting
+        is kept unchanged (True)."""
         from . import ai
 
         result = ai.enrich(
             p.description, provider=self.config.ai_provider,
             api_key=self._ai_key() or "", model=self.config.ai_model,
-            max_chars=self.config.ai_max_chars,
+            max_chars=self.config.ai_max_chars, criteria=self._search_criteria(),
         )
         if result is None:
             return True  # AI unavailable — keep the rule-based result
         if not result.is_hiring:
+            log.info("AI check: dropped \"%s\" (%s): not an employer hiring", p.title[:80], p.source)
             return False  # AI says this isn't an employer hiring — drop it
+        if not result.matches_search:
+            log.info("AI check: dropped \"%s\" (%s): %s", p.title[:80], p.source,
+                     result.mismatch_reason or "not a match for your search")
+            return False
         if result.title:
             p.title = result.title
         if result.location:

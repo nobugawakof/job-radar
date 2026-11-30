@@ -30,10 +30,11 @@ class Config:
     # marketing/sales/growth/design when you only want engineering roles).
     exclude_keywords: list[str] = field(default_factory=list)
     remote_only: bool = True
-    # Salary filter (approximate). min_salary_usd drops postings whose parsed pay
-    # is below this (rough annual-USD estimate); require_salary drops postings
-    # with no stated salary at all. 0 / false = off.
-    min_salary_usd: int = 0
+    # Salary filter (approximate). min_salary_usd_month drops postings whose
+    # parsed pay is below this many US dollars a month (monthly pay as stated;
+    # yearly/daily/hourly pay is converted to a month); require_salary drops
+    # postings with no stated salary at all. 0 / false = off.
+    min_salary_usd_month: int = 0
     require_salary: bool = False
     # Regions of interest (countries/cities/blocs, as you'd type them). Empty
     # means no region filter. A posting passes if it's remote-worldwide OR its
@@ -53,6 +54,10 @@ class Config:
     # sent is enriched into cleaner fields + responsibilities/requirements.
     # Provider is "claude" (paid) or "gemini" (Google, has a free tier).
     use_ai: bool = False
+    # With AI on, every job about to be sent is also checked against your
+    # search (keywords, never-send words, remote, regions, salary floor) and
+    # this description, and dropped when it doesn't really match.
+    ai_match_description: str = ""
     ai_provider: str = "claude"          # "claude" or "gemini"
     ai_model: str = "claude-opus-5-5"    # Claude: "claude-haiku-5-5" is cheaper; Gemini: "gemini-2.5-flash"
     ai_max_chars: int = 6000             # cap post text sent to the API
@@ -167,6 +172,10 @@ def load(path: str | os.PathLike[str] | None = None) -> Config:
     # Older configs had a yes/no switch for jobs with no stated location.
     if "unknown_location" not in data and isinstance(data.get("send_unknown_location"), bool):
         kwargs["unknown_location"] = "send" if data["send_unknown_location"] else "drop"
+    # Older configs had a yearly salary floor; the floor is monthly now.
+    if "min_salary_usd_month" not in data and isinstance(data.get("min_salary_usd"), (int, float)) \
+            and data["min_salary_usd"] > 0:
+        kwargs["min_salary_usd_month"] = int(round(data["min_salary_usd"] / 12))
     cfg = Config(**kwargs)
 
     # Secrets from the environment win and are never persisted here.

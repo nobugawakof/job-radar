@@ -35,7 +35,7 @@ class Settings:
     keywords: list[str]
     remote_only: bool
     regions: list[str] = field(default_factory=list)
-    min_salary_usd: int = 0
+    min_salary_usd_month: int = 0
     require_salary: bool = False
     exclude_keywords: list[str] = field(default_factory=list)
     # A job that doesn't say where it hires can't be judged by region (FR-20:
@@ -44,7 +44,7 @@ class Settings:
     unknown_location: str = "review"   # review / send / drop
 
 
-from .salary import annual_usd  # noqa: E402,F401  (kept importable from here)
+from .salary import annual_usd, monthly_usd  # noqa: E402,F401  (annual_usd kept importable from here)
 
 
 @dataclass
@@ -136,14 +136,14 @@ def salary_stage(posting: Posting, settings: Settings) -> bool:
     Postings with no parseable salary pass (we can't judge) unless
     ``require_salary`` is on, in which case they're rejected.
     """
-    if not settings.min_salary_usd and not settings.require_salary:
+    if not settings.min_salary_usd_month and not settings.require_salary:
         return True
     if settings.require_salary and not (posting.salary.raw or posting.salary.max or posting.salary.min):
         return False  # "only jobs that state a salary"
-    est = annual_usd(posting.salary)
-    if est is None or not settings.min_salary_usd:
+    est = monthly_usd(posting.salary)
+    if est is None or not settings.min_salary_usd_month:
         return True  # stated but can't be converted (e.g. period unknown): don't guess
-    return est >= settings.min_salary_usd
+    return est >= settings.min_salary_usd_month
 
 
 def exclude_stage(posting: Posting, settings: Settings) -> list[str]:
