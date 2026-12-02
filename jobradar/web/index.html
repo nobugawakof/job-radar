@@ -542,9 +542,14 @@ input[type=password] { width: 100%; }
         <div class="choice" role="radiogroup" aria-label="AI provider">
           <label><input type="radio" name="provider" value="gemini" data-k="ai_provider"><span><b>Google Gemini</b> <span class="muted small">free · <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">key</a></span></span></label>
           <label><input type="radio" name="provider" value="claude" data-k="ai_provider"><span><b>Anthropic Claude</b> <span class="muted small">paid · <a href="https://console.anthropic.com/" target="_blank" rel="noopener">key</a></span></span></label>
+          <label><input type="radio" name="provider" value="openai" data-k="ai_provider"><span><b>OpenAI-compatible</b> <span class="muted small">DeepSeek, Qwen… · <a href="https://platform.deepseek.com/api_keys" target="_blank" rel="noopener">key</a></span></span></label>
         </div>
         <div class="field" id="key-gemini"><label for="k-gemini">Gemini API key</label><input id="k-gemini" type="password" autocomplete="off" data-k="gemini_api_key" data-secret></div>
         <div class="field" id="key-claude"><label for="k-claude">Anthropic API key</label><input id="k-claude" type="password" autocomplete="off" data-k="anthropic_api_key" data-secret></div>
+        <div class="grid2" id="key-openai">
+          <div class="field"><label for="k-openai">API key</label><input id="k-openai" type="password" autocomplete="off" data-k="openai_api_key" data-secret></div>
+          <div class="field"><label for="ai-base">Server address</label><input id="ai-base" type="text" spellcheck="false" placeholder="https://api.deepseek.com" data-k="ai_base_url"></div>
+        </div>
         <div class="field"><label for="ai-model">Model <span class="muted small">(optional)</span></label><input id="ai-model" type="text" data-k="ai_model" spellcheck="false"></div>
         <div class="row"><button class="btn" id="ai-test" type="button">Test AI</button><span id="ai-result"></span></div>
       </div>
@@ -742,7 +747,12 @@ function bindInputs() {
       if (secret && v === "") { delete dirty[k]; queued.delete(k); return; }
       // a pasted key is saved when you leave the field, never half-typed
       setDirty(k, v, now ? 0 : secret ? 2147483647 : el.type === "range" ? 400 : 900);
-      if (k === "ai_provider") renderAI();
+      if (k === "ai_provider") {
+        // a model name from another provider doesn't fit: empty = that provider's default
+        const m = String(cfg("ai_model") || ""), fam = { claude: "claude", gemini: "gemini" }[v];
+        if (m && (fam ? !m.startsWith(fam) : /^(claude|gemini)/.test(m))) { setDirty("ai_model", ""); $("#ai-model").value = ""; }
+        renderAI();
+      }
     };
     el.addEventListener(ev, () => handler(!typed));
     if (typed) el.addEventListener("change", () => handler(true));      // leaving the field saves at once
@@ -920,7 +930,8 @@ function renderAI() {
   const p = cfg("ai_provider");
   $("#key-gemini").classList.toggle("hidden", p !== "gemini");
   $("#key-claude").classList.toggle("hidden", p !== "claude");
-  $("#ai-model").placeholder = p === "gemini" ? "gemini-2.5-flash (default)" : "claude-opus-5-5 (default)";
+  $("#key-openai").classList.toggle("hidden", p !== "openai");
+  $("#ai-model").placeholder = p === "gemini" ? "gemini-2.5-flash (default)" : p === "openai" ? "deepseek-chat (default)" : "claude-opus-5-5 (default)";
 }
 $("#ai-test").addEventListener("click", (e) => busy(e.currentTarget, async () => {
   await flushSettings();

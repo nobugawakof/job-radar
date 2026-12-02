@@ -624,7 +624,7 @@ class Api:
         from ..apply.engine import ai_key
 
         c = self.ctrl.config
-        ok, msg = ai.check(provider=c.ai_provider, api_key=ai_key(c) or "", model=c.ai_model)
+        ok, msg = ai.check(provider=c.ai_provider, api_key=ai_key(c) or "", model=c.ai_model, base_url=c.ai_base_url)
         _require(ok, msg)
         return {"message": msg}
 
@@ -701,6 +701,7 @@ class Api:
 
         provider, key = self._ai()
         got = ai.import_profile(resume_text=text, resume_pdf=pdf, provider=provider, api_key=key,
+                                base_url=self.ctrl.config.ai_base_url,
                                 model=self.ctrl.config.ai_model)
         _require(got, "The AI couldn't read that résumé. Try again, or fill in the fields yourself.", 502)
         return {"profile": prof.normalize(got)}

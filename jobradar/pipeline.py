@@ -543,9 +543,9 @@ class Pipeline:
     # --------------------------------------------------------------- format
     def _ai_key(self) -> str | None:
         """The API key for the configured AI provider (or None if unset)."""
-        if (self.config.ai_provider or "claude").lower() == "gemini":
-            return self.config.gemini_api_key
-        return self.config.anthropic_api_key
+        from . import ai
+
+        return ai.key_for(self.config)
 
     def _search_criteria(self) -> str:
         """The owner's search as plain text, for the AI's final check."""
@@ -576,7 +576,7 @@ class Pipeline:
         from . import ai
 
         result = ai.enrich(
-            p.description, provider=self.config.ai_provider,
+            p.description, provider=self.config.ai_provider, base_url=self.config.ai_base_url,
             api_key=self._ai_key() or "", model=self.config.ai_model,
             max_chars=self.config.ai_max_chars, criteria=self._search_criteria(),
         )

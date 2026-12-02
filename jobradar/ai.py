@@ -39,6 +39,11 @@ _ANTHROPIC_VERSION = "2023-06-01"
 _GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
 _GEMINI_LIST_URL = "https://generativelanguage.googleapis.com/v1beta/models?pageSize=200"
 _GEMINI_DEFAULT_MODEL = "gemini-2.5-flash"
+
+# --- Any OpenAI-compatible chat API (DeepSeek, Alibaba Qwen, …) ----------
+# For regions the Claude and Gemini APIs don't serve (mainland China, Hong Kong).
+OPENAI_DEFAULT_BASE = "https://api.deepseek.com"
+OPENAI_DEFAULT_MODEL = "deepseek-chat"
 # Cache the model we discovered actually works for a given key, so we don't
 # call ListModels on every posting. Keyed by api_key.
 _GEMINI_MODEL_CACHE: dict[str, str] = {}
@@ -169,6 +174,7 @@ def enrich(
     max_chars: int = 6000,
     timeout: float = 30.0,
     criteria: str = "",
+    base_url: str = "",
 ) -> Enrichment | None:
     """Return structured fields for one posting, or None to fall back to rules.
     With ``criteria`` (the owner's search, as text) it also says whether the
@@ -177,6 +183,10 @@ def enrich(
         return None
     prov = (provider or "claude").strip().lower()
     try:
+        if prov == "openai":
+            obj = _openai_json(_system_for(criteria) + _GEMINI_FIELDS, "Job posting:\n" + text[:max_chars],
+                               api_key=api_key, model=model, base_url=base_url, timeout=timeout)
+            return _to_enrichment(obj) if obj else None
         if prov == "gemini":
             return _enrich_gemini(text, api_key=api_key, model=model,
                                   max_chars=max_chars, timeout=timeout, criteria=criteria)
@@ -193,14 +203,24 @@ def enrich(
 last_error = ""
 
 
+def key_for(config: Any) -> str | None:
+    """The API key for the configured provider."""
+    prov = (getattr(config, "ai_provider", "") or "claude").lower()
+    if prov == "gemini":
+        return config.gemini_api_key
+    if prov == "openai":
+        return config.openai_api_key
+    return config.anthropic_api_key
+
+
 def explain(error: str) -> str:
     """A plain explanation for common AI failures."""
     e = error.lower()
     if "request not allowed" in e or ("403" in e and "forbidden" in e):
         return ("the AI provider refuses requests from this server's location (the Claude and Gemini APIs "
                 "aren't offered in mainland China or Hong Kong). Run Job Radar on a server in a supported "
-                "region, or choose another AI provider")
-    if "401" in e or "invalid x-api-key" in e or "api key not valid" in e:
+                "region, or choose OpenAI-compatible (DeepSeek, Qwen…) on the AI tab")
+    if "401" in e or "invalid x-api-key" in e or "api key not valid" in e or "authentication" in e:
         return "the AI key was refused: paste it again on the AI tab"
     if "429" in e or "quota" in e:
         return "the AI provider's rate limit or quota was reached"
@@ -297,6 +317,35 @@ def _enrich_claude(text, *, api_key, model, max_chars, timeout, criteria="") -> 
     obj = _claude_json(_system_for(criteria), text[:max_chars], _SCHEMA, api_key=api_key, model=model,
                        timeout=timeout)
     return _to_enrichment(obj) if obj else None
+
+
+# ------------------------------------------------------------ OpenAI-compatible
+def _openai_json(system: str, text: str, *, api_key: str, model: str = "", base_url: str = "",
+                 timeout: float, max_tokens: int = 8000) -> dict[str, Any] | None:
+    """One chat-completions call in JSON mode; returns the parsed object."""
+    base = (base_url or OPENAI_DEFAULT_BASE).strip().rstrip("/")
+    if not base.startswith("https://"):
+        raise ValueError("the AI server address must start with https://")
+    if not model or model.startswith(("claude", "gemini")):
+        model = OPENAI_DEFAULT_MODEL
+    body = {"model": model, "max_tokens": max_tokens, "temperature": 0.2,
+            "response_format": {"type": "json_object"},
+            "messages": [{"role": "system", "content": system + "\n\nReply with ONLY a JSON object."},
+                         {"role": "user", "content": text}]}
+    url = base + "/chat/completions"
+    payload = _post_json(url, body, {"Authorization": f"Bearer {api_key}"}, timeout)
+    choice = (payload.get("choices") or [{}])[0]
+    if choice.get("finish_reason") == "content_filter":
+        log.info("the AI provider declined the request; falling back")
+        return None
+    return _extract_json(((choice.get("message") or {}).get("content")) or "")
+
+
+def _parts_text(parts: list[dict[str, Any]]) -> str:
+    """Gemini-style parts as plain text (this provider kind can't read PDFs)."""
+    if any("inlineData" in p for p in parts):
+        raise ValueError("this AI provider can't read PDF files: fill in the Profile instead")
+    return "\n\n".join(p.get("text", "") for p in parts)
 
 
 # ------------------------------------------------------------------ Gemini
@@ -508,6 +557,7 @@ def draft_application(
     max_chars: int = 6000,
     timeout: float = 90.0,
     language: str = "zh",
+    base_url: str = "",
 ) -> ApplicationDraft | None:
     """Score fit and write the application for one posting, or None on failure.
     ``language``: "zh" (Simplified Chinese, default), "en", or "auto" (the post's).
@@ -523,7 +573,7 @@ def draft_application(
     prov = (provider or "claude").strip().lower()
     b64 = base64.standard_b64encode(resume_pdf).decode("ascii") if (resume_pdf and not resume_text) else None
     try:
-        if prov == "gemini":
+        if prov in ("gemini", "openai"):
             parts: list[dict[str, Any]] = []
             if b64:
                 parts.append({"inlineData": {"mimeType": "application/pdf", "data": b64}})
@@ -531,8 +581,12 @@ def draft_application(
                               + posting + "\n\n" + task})
             else:
                 parts.append({"text": f"{name_line}<resume>\n{resume_text}\n</resume>\n\n{posting}\n\n{task}"})
-            obj = _gemini_json(_draft_system(language) + _DRAFT_GEMINI_FIELDS, parts, api_key=api_key,
-                               model=model, timeout=timeout)
+            if prov == "openai":
+                obj = _openai_json(_draft_system(language) + _DRAFT_GEMINI_FIELDS, _parts_text(parts),
+                                   api_key=api_key, model=model, base_url=base_url, timeout=timeout)
+            else:
+                obj = _gemini_json(_draft_system(language) + _DRAFT_GEMINI_FIELDS, parts, api_key=api_key,
+                                   model=model, timeout=timeout)
         else:
             if b64:
                 content: Any = [
@@ -550,7 +604,8 @@ def draft_application(
     return _to_draft(obj) if obj else None
 
 
-def check(*, provider: str, api_key: str, model: str = "", timeout: float = 45.0) -> tuple[bool, str]:
+def check(*, provider: str, api_key: str, model: str = "", timeout: float = 45.0,
+          base_url: str = "") -> tuple[bool, str]:
     """Try the configured provider once on a tiny posting, for the dashboard's
     "Test" button. Unlike :func:`enrich`, errors are returned, not swallowed."""
     if not api_key:
@@ -558,7 +613,11 @@ def check(*, provider: str, api_key: str, model: str = "", timeout: float = 45.0
     sample = "We're hiring a remote Python developer. Apply: jobs@example.com"
     prov = (provider or "claude").strip().lower()
     try:
-        if prov == "gemini":
+        if prov == "openai":
+            obj = _openai_json(_SYSTEM + _GEMINI_FIELDS, "Job posting:\n" + sample, api_key=api_key,
+                               model=model, base_url=base_url, timeout=timeout)
+            used = model if model and not model.startswith(("claude", "gemini")) else OPENAI_DEFAULT_MODEL
+        elif prov == "gemini":
             obj = _gemini_json(_SYSTEM + _GEMINI_FIELDS, [{"text": "Job posting:\n" + sample}],
                                api_key=api_key, model=model, timeout=timeout)
             used = _GEMINI_MODEL_CACHE.get(api_key) or (model if model.startswith("gemini") else _GEMINI_DEFAULT_MODEL)
@@ -657,7 +716,7 @@ def resume_facts(profile: dict[str, Any]) -> dict[str, Any]:
 
 def tailor_resume(profile: dict[str, Any], posting_text: str, *, language: str = "zh", provider: str = "claude",
                   api_key: str, model: str = _CLAUDE_DEFAULT_MODEL, max_chars: int = 6000,
-                  timeout: float = 120.0, hint: str = "") -> dict[str, Any] | None:
+                  timeout: float = 120.0, hint: str = "", base_url: str = "") -> dict[str, Any] | None:
     """The AI's résumé for one posting (unchecked JSON; see resume.content.from_ai),
     or None on any failure."""
     if not api_key:
@@ -670,7 +729,11 @@ def tailor_resume(profile: dict[str, Any], posting_text: str, *, language: str =
     text = (f"<candidate>\n{facts}\n</candidate>\n\n<job_posting>\n{posting}\n</job_posting>\n\n{notes}"
             "Write the tailored résumé.")
     try:
-        if (provider or "claude").strip().lower() == "gemini":
+        prov = (provider or "claude").strip().lower()
+        if prov == "openai":
+            return _openai_json(system + _RESUME_GEMINI_FIELDS, text, api_key=api_key, model=model,
+                                base_url=base_url, timeout=timeout, max_tokens=8000)
+        if prov == "gemini":
             return _gemini_json(system + _RESUME_GEMINI_FIELDS, [{"text": text}], api_key=api_key,
                                 model=model, timeout=timeout)
         return _claude_json(system, text, _RESUME_SCHEMA, api_key=api_key, model=model, timeout=timeout,
@@ -709,13 +772,20 @@ _IMPORT_GEMINI_FIELDS = (
 
 
 def import_profile(*, resume_text: str | None = None, resume_pdf: bytes | None = None, provider: str = "claude",
-                   api_key: str, model: str = _CLAUDE_DEFAULT_MODEL, timeout: float = 120.0) -> dict[str, Any] | None:
+                   api_key: str, model: str = _CLAUDE_DEFAULT_MODEL, timeout: float = 120.0,
+                   base_url: str = "") -> dict[str, Any] | None:
     """Read an existing résumé into profile fields for you to check. None on failure."""
     if not api_key or not (resume_text or resume_pdf):
         return None
     b64 = base64.standard_b64encode(resume_pdf).decode("ascii") if (resume_pdf and not resume_text) else None
     try:
-        if (provider or "claude").strip().lower() == "gemini":
+        prov = (provider or "claude").strip().lower()
+        if prov == "openai":
+            if b64:
+                raise ValueError("this AI provider can't read PDF files: paste the résumé's text instead")
+            return _openai_json(_IMPORT_SYSTEM + _IMPORT_GEMINI_FIELDS, f"<resume>\n{resume_text}\n</resume>",
+                                api_key=api_key, model=model, base_url=base_url, timeout=timeout)
+        if prov == "gemini":
             parts: list[dict[str, Any]] = ([{"inlineData": {"mimeType": "application/pdf", "data": b64}},
                                             {"text": "The attached PDF is the résumé."}] if b64
                                            else [{"text": f"<resume>\n{resume_text}\n</resume>"}])

@@ -28,7 +28,7 @@ from ..config import Config
 
 SECRET_KEYS = (
     "telegram_bot_token", "anthropic_api_key", "gemini_api_key", "reddit_client_secret",
-    "x_bearer_token", "telegram_api_hash", "smtp_password", "imap_password",
+    "x_bearer_token", "telegram_api_hash", "smtp_password", "imap_password", "openai_api_key",
 )
 
 ENV_FOR = {
@@ -37,7 +37,7 @@ ENV_FOR = {
     "reddit_client_id": "JOBRADAR_REDDIT_CLIENT_ID", "reddit_client_secret": "JOBRADAR_REDDIT_CLIENT_SECRET",
     "x_bearer_token": "JOBRADAR_X_BEARER_TOKEN", "telegram_api_id": "JOBRADAR_TELEGRAM_API_ID",
     "telegram_api_hash": "JOBRADAR_TELEGRAM_API_HASH", "smtp_password": "JOBRADAR_SMTP_PASSWORD",
-    "imap_password": "JOBRADAR_IMAP_PASSWORD",
+    "imap_password": "JOBRADAR_IMAP_PASSWORD", "openai_api_key": "JOBRADAR_OPENAI_API_KEY",
 }
 
 SECTIONS: list[tuple[str, list[str]]] = [
@@ -49,6 +49,7 @@ SECTIONS: list[tuple[str, list[str]]] = [
       "require_salary", "max_posting_age_days", "repost_window_days"]),
     ("Schedule", ["auto_run", "run_interval_hours", "max_messages_per_run"]),
     ("AI (optional)", ["use_ai", "ai_provider", "ai_model", "gemini_api_key", "anthropic_api_key",
+                       "openai_api_key", "ai_base_url",
                        "ai_match_description"]),
     ("Auto-apply (optional)",
      ["apply_mode", "apply_channels", "applicant_name", "resume_source", "resume_page_size", "resume_max_pages",
@@ -73,7 +74,7 @@ _CHOICES = {
     "resume_source": ("generated", "uploaded"),
     "resume_page_size": ("letter", "a4", "auto"),
     "apply_mode": ("off", "dry_run", "semi", "auto"),
-    "ai_provider": ("gemini", "claude"),
+    "ai_provider": ("gemini", "claude", "openai"),
     "unknown_location": ("review", "send", "drop"),
     "message_language": ("zh", "en", "auto"),
 }

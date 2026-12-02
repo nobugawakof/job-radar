@@ -21,7 +21,8 @@ A personal job-hunting bot. It collects job posts from Telegram channels, RSS
 feeds, HN, Reddit, Bluesky, V2EX and other sites, then filters them by keyword,
 remote, region and salary. It drops duplicates and reposts and sends each new
 match to the owner's Telegram bot chat. Optional extras:
-- **AI:** Gemini or Claude, for extraction and fit scoring.
+- **AI:** Gemini, Claude or any OpenAI-compatible API (DeepSeek, Qwen…), for
+  extraction, the final match check, fit scoring and résumé tailoring.
 - **Auto-apply:** sends an application and a résumé PDF from the user's own
   Telegram account; **semi-auto** (`apply_mode = "semi"`, and Auto for users
   without a login) hands the ready message + PDF to the user's bot chat with an

@@ -71,11 +71,13 @@ class Config:
     # search (keywords, never-send words, remote, regions, salary floor) and
     # this description, and dropped when it doesn't really match.
     ai_match_description: str = ""
-    ai_provider: str = "claude"          # "claude" or "gemini"
+    ai_provider: str = "claude"          # "claude", "gemini" or "openai" (any OpenAI-compatible API: DeepSeek, Qwen…)
     ai_model: str = "claude-opus-5-5"    # Claude: "claude-haiku-5-5" is cheaper; Gemini: "gemini-2.5-flash"
     ai_max_chars: int = 6000             # cap post text sent to the API
     anthropic_api_key: str | None = None
     gemini_api_key: str | None = None    # free key from https://aistudio.google.com/apikey
+    openai_api_key: str | None = None    # key for the OpenAI-compatible provider (e.g. DeepSeek)
+    ai_base_url: str = ""                # its address; empty = https://api.deepseek.com
 
     # Source credentials — configured here (in the file), no env vars needed.
     # Only fill in the ones for sources you actually use.
@@ -223,6 +225,7 @@ def load(path: str | os.PathLike[str] | None = None) -> Config:
         "telegram_api_hash": os.environ.get("JOBRADAR_TELEGRAM_API_HASH"),
         "smtp_password": os.environ.get("JOBRADAR_SMTP_PASSWORD"),
         "imap_password": os.environ.get("JOBRADAR_IMAP_PASSWORD"),
+        "openai_api_key": os.environ.get("JOBRADAR_OPENAI_API_KEY"),
     }
     for field_name, env_value in overrides.items():
         value = env_value or data.get(field_name)

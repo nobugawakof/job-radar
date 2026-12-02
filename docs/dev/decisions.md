@@ -81,6 +81,20 @@ undo it by accident.
   session is not moved (the user links their own again).
 - Applications stays on the admin page (everyone's, for oversight).
 
+## Third AI provider: OpenAI-compatible (owner's choice: "both")
+- The owner's AWS Hong Kong server is refused by Claude (and Gemini isn't
+  offered there). Chosen: move the server to a supported region later, and
+  add `ai_provider = "openai"` now: any chat-completions API in JSON mode
+  (`ai._openai_json`), `ai_base_url` (empty = https://api.deepseek.com, https
+  only) and `openai_api_key` (secret). It reuses the Gemini field lists
+  (`_GEMINI_FIELDS`, `_DRAFT_GEMINI_FIELDS`, …) for the shape, since there's
+  no shared JSON-schema dialect. PDFs aren't supported (`_parts_text` raises);
+  the profile is text anyway. A Claude/Gemini model name is replaced by
+  `deepseek-chat`, and the page clears a model name from another provider
+  when switching. `ai.key_for(config)` is the one place that picks the key.
+- The résumé no-invention checks (`resume/content.py`) apply to every
+  provider's output unchanged.
+
 ## Bot-check pages and unavailable AI (found on the owner's server)
 - 电鸭 answered a post URL with its CAPTCHA page ("验证码加载中… 点击验证"),
   which the listing reader sent on as a job. `listing.is_challenge` (bot-check

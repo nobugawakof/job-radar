@@ -509,9 +509,9 @@ def _resolve(base: Path, p: str | None) -> Path | None:
 
 
 def ai_key(config: Config) -> str | None:
-    if (config.ai_provider or "claude").lower() == "gemini":
-        return config.gemini_api_key
-    return config.anthropic_api_key
+    from .. import ai
+
+    return ai.key_for(config)
 
 
 def build_senders(config: Config, base: Path) -> dict[str, Sender]:
@@ -561,7 +561,7 @@ def build_applier(config: Config, state: State, *, base_dir: Path,
             d = ai.draft_application(
                 entry.get("description") or "", resume_text=resume_text, resume_pdf=pdf_bytes,
                 applicant_name=(builder.profile["name"] if builder else config.applicant_name),
-                provider=config.ai_provider,
+                provider=config.ai_provider, base_url=config.ai_base_url,
                 api_key=key or "", model=config.ai_model, max_chars=config.ai_max_chars,
                 language=config.message_language)
             if d is not None:

@@ -494,11 +494,32 @@ ai_model          = "claude-haiku-5-5"   # cheaper, or "claude-opus-5-5"
 anthropic_api_key = "sk-ant-..."
 ```
 
+**OpenAI-compatible (DeepSeek, Qwen…)**: any service with an OpenAI-style
+chat API. Choose **OpenAI-compatible** on the AI tab, paste its key, and
+leave the server address empty for DeepSeek (`https://api.deepseek.com`,
+model `deepseek-chat`), or enter another, e.g. Alibaba Qwen's
+`https://dashscope-intl.aliyuncs.com/compatible-mode/v1` with model
+`qwen-plus`:
+
+```toml
+use_ai         = true
+ai_provider    = "openai"
+openai_api_key = "sk-..."
+ai_base_url    = ""            # empty = DeepSeek
+ai_model       = ""            # empty = deepseek-chat
+```
+
+Everything works the same (final check, fit score, tailored résumés, résumé
+import from pasted text), with the same no-invention checks on résumés. It
+can't read PDF files, so importing a résumé needs its text.
+
 **Where the AI works:** the Claude and Gemini APIs aren't offered in
 mainland China or Hong Kong. A server there gets `403 Request not allowed`,
 and each check then sends one alert ("AI check unavailable this run…") and
-lets the filters decide alone. Run Job Radar on a server in a supported
-region to use AI.
+lets the filters decide alone. Either run Job Radar on a server in a
+supported region (for example AWS Singapore, `ap-southeast-1`, or Tokyo),
+or choose OpenAI-compatible with a provider that serves your server's
+region.
 
 The API is called only for postings that already passed the filter and dedup (at
 most once each), and any failure — no key, network error, refusal, rate limit —
