@@ -387,7 +387,10 @@ China, Reddit `/r/<sub>`, X/Twitter, Bluesky, PTT boards, 电鸭 Eleduck,
   posts, and reads each one. Best effort: it follows robots.txt, and if the
   page is built by JavaScript (no post links in it) or keeps failing, the
   source switches itself off after three checks and you're told. Paste a
-  category page (e.g. 电鸭's 招聘 category) to narrow it.
+  category page (e.g. 电鸭's 招聘 category) to narrow it. If a site answers
+  with a bot check (验证码 / CAPTCHA) instead of the post, that page is never
+  passed on as a job; Job Radar doesn't try to pass bot checks, and a site
+  that keeps answering with one switches itself off.
 
  An unknown URL that looks like a feed (`.rss` / `.xml` / `.atom` /
 `/feed`) is fetched as RSS; anything else is a best-effort scrape. If both `en`
@@ -490,6 +493,12 @@ ai_provider       = "claude"
 ai_model          = "claude-haiku-5-5"   # cheaper, or "claude-opus-5-5"
 anthropic_api_key = "sk-ant-..."
 ```
+
+**Where the AI works:** the Claude and Gemini APIs aren't offered in
+mainland China or Hong Kong. A server there gets `403 Request not allowed`,
+and each check then sends one alert ("AI check unavailable this run…") and
+lets the filters decide alone. Run Job Radar on a server in a supported
+region to use AI.
 
 The API is called only for postings that already passed the filter and dedup (at
 most once each), and any failure — no key, network error, refusal, rate limit —

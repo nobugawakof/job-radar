@@ -220,6 +220,9 @@ class Pipeline:
         # anything that doesn't really match the search (a keyword mentioned
         # in passing, a role in another field) that the rules let through.
         if self.config.use_ai and self._ai_key():
+            from . import ai
+
+            ai.last_error = ""
             surviving: list[Posting] = []
             for p in fresh:
                 if self._enrich(p):
@@ -228,6 +231,9 @@ class Pipeline:
                     summary.rejected_ai += 1
                     self._remember_sent(p)  # don't re-check next run
             fresh = surviving
+            if ai.last_error:
+                self._alert(summary, "AI check unavailable this run, so only the filters decided: "
+                                     + ai.explain(ai.last_error))
         summary.sent = fresh
         summary.messages = [self._message(p) for p in fresh]
 

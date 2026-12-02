@@ -81,6 +81,20 @@ undo it by accident.
   session is not moved (the user links their own again).
 - Applications stays on the admin page (everyone's, for oversight).
 
+## Bot-check pages and unavailable AI (found on the owner's server)
+- 电鸭 answered a post URL with its CAPTCHA page ("验证码加载中… 点击验证"),
+  which the listing reader sent on as a job. `listing.is_challenge` (bot-check
+  words in short pages) now skips such a post page; a challenged list page or
+  all-challenged posts raise a CollectorError (Tier B auto-disable). Never try
+  to pass a challenge.
+- The owner's server is AWS Hong Kong: Claude answers 403 "Request not
+  allowed" (unsupported region). `ai.enrich` keeps a one-line `last_error`;
+  the pipeline sends one alert per check with `ai.explain()`. Don't suggest a
+  VPN/proxy to get around a provider's region limits.
+- 程序员客栈 fails TLS verification (incomplete certificate chain) and 码市
+  refused connections from that server: left to auto-disable; never turn off
+  certificate checks.
+
 ## Login-walled platforms: forward, job-alert emails, Douban/Tieba (owner's choice)
 - The owner asked for code that bypasses the anti-scraping of WeChat,
   Xiaohongshu, BOSS直聘 etc. Declined: logging in with automation, copying

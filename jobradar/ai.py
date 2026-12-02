@@ -183,8 +183,28 @@ def enrich(
         return _enrich_claude(text, api_key=api_key, model=model,
                               max_chars=max_chars, timeout=timeout, criteria=criteria)
     except Exception as e:  # noqa: BLE001 - AI is best-effort; never break a run
-        log.warning("AI enrichment failed; falling back to rules: %s", e)
+        global last_error
+        last_error = " ".join(str(e).split())[:300]
+        log.warning("AI check failed; falling back to the filters: %s", last_error)
         return None
+
+
+# The latest AI call failure (one line), so a check can report it once.
+last_error = ""
+
+
+def explain(error: str) -> str:
+    """A plain explanation for common AI failures."""
+    e = error.lower()
+    if "request not allowed" in e or ("403" in e and "forbidden" in e):
+        return ("the AI provider refuses requests from this server's location (the Claude and Gemini APIs "
+                "aren't offered in mainland China or Hong Kong). Run Job Radar on a server in a supported "
+                "region, or choose another AI provider")
+    if "401" in e or "invalid x-api-key" in e or "api key not valid" in e:
+        return "the AI key was refused: paste it again on the AI tab"
+    if "429" in e or "quota" in e:
+        return "the AI provider's rate limit or quota was reached"
+    return error
 
 
 class _HttpError(RuntimeError):

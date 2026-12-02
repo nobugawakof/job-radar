@@ -104,6 +104,21 @@ class _Text(HTMLParser):
         return "\n".join(ln for ln in lines if ln)[:MAX_CHARS]
 
 
+# Pages a site serves instead of content when it wants a human (CAPTCHA, JS
+# challenge). Job Radar never tries to pass them; it stops reading that site.
+_CHALLENGE = re.compile(
+    r"验证码|点击验证|安全验证|人机验证|滑动验证|请完成验证|访问验证|异常访问|"
+    r"captcha|are you a robot|verify you are human|just a moment|checking your browser|"
+    r"cf-challenge|cf_chl_|challenge-platform|access denied|unusual traffic", re.I)
+
+
+def is_challenge(html: str) -> bool:
+    """Is this a bot-check page rather than real content? Judged on the page's
+    visible text, which is short on such pages."""
+    _, text = read_post(html)
+    return bool(_CHALLENGE.search(text[:1500]) or _CHALLENGE.search(html[:3000])) and len(text) < 1500
+
+
 def post_links(html: str, base_url: str, pattern: str, limit: int = MAX_POSTS) -> list[str]:
     """Absolute links to single posts on the same site, in page order, unique."""
     p = _Links()
@@ -153,10 +168,13 @@ class ListingCollector(Collector):
         if not robots_allows(self.http, self.url, ctx.user_agent, rp):
             raise SourceBlocked(f"robots.txt disallows {self.url}")
         _, body = self.http.get(self.url, accept="text/html")
-        links = post_links(body.decode("utf-8", "replace"), self.url, self.pattern, self.max_posts)
+        html = body.decode("utf-8", "replace")
+        if is_challenge(html):
+            raise CollectorError(f"{self.url} answered with a bot check (CAPTCHA), so it can't be read")
+        links = post_links(html, self.url, self.pattern, self.max_posts)
         if not links:
             raise CollectorError(f"no post links found on {self.url} (the page may be built by JavaScript)")
-        read = 0
+        read = challenged = 0
         for url in links:
             if not robots_allows(self.http, url, ctx.user_agent, rp):
                 continue
@@ -164,7 +182,11 @@ class ListingCollector(Collector):
                 _, page = self.http.get(url, accept="text/html")
             except CollectorError:
                 continue          # one unreadable post doesn't stop the rest
-            title, text = read_post(page.decode("utf-8", "replace"))
+            page_html = page.decode("utf-8", "replace")
+            if is_challenge(page_html):
+                challenged += 1
+                continue          # a bot check, not a post: never pass it on as a job
+            title, text = read_post(page_html)
             if not text:
                 continue
             read += 1
@@ -172,4 +194,5 @@ class ListingCollector(Collector):
             yield RawItem(source=self.name, external_id=hashlib.sha1(url.encode()).hexdigest()[:16],
                           raw_text=body_text, url=url, title_hint=title or None, posted_at=None)
         if not read:
-            raise CollectorError(f"couldn't read any post from {self.url}")
+            why = "it answered with a bot check (CAPTCHA)" if challenged else "no post had readable text"
+            raise CollectorError(f"couldn't read any post from {self.url}: {why}")

@@ -97,6 +97,28 @@ class PipelineTests(unittest.TestCase):
             self.assertTrue(self.svc.pipeline._enrich(self.p))      # AI down: the rules decide
 
 
+class AiUnavailableTests(unittest.TestCase):
+    def test_a_refused_region_keeps_jobs_and_explains_why(self):
+        d = tempfile.TemporaryDirectory()
+        self.addCleanup(d.cleanup)
+        (Path(d.name) / "config.toml").write_text("", "utf-8")
+        p = Service(Config(use_ai=True, anthropic_api_key="k", regions=[], keywords=[]),
+                    config_path=str(Path(d.name) / "config.toml")).pipeline
+
+        def refused(*a):
+            raise ai._HttpError(403, '{"error": {"type": "forbidden", "message": "Request not allowed"}}')
+
+        post = Posting(title="Go dev", description="We're hiring a remote Go developer. DM @hr_anna", source="s",
+                       source_tier="A", source_url="https://x/1", posted_at=utcnow(), collected_at=utcnow())
+        ai.last_error = ""
+        with mock.patch.object(ai, "_post_json", refused):
+            self.assertTrue(p._enrich(post))                 # kept: the filters decide
+        self.assertIn("Request not allowed", ai.last_error)
+        self.assertNotIn("\n", ai.last_error)               # one log line, not a JSON dump
+        self.assertIn("this server's location", ai.explain(ai.last_error))
+        self.assertIn("AI key was refused", ai.explain("HTTP 401: invalid x-api-key"))
+
+
 class SalarySettingTests(unittest.TestCase):
     def test_old_yearly_floor_becomes_monthly(self):
         with tempfile.TemporaryDirectory() as d:

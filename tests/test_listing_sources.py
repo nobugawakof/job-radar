@@ -114,6 +114,31 @@ class ListingTests(unittest.TestCase):
         self.assertIn("JavaScript", str(cm.exception))
 
 
+CHALLENGE = """<html><head><title>电鸭社区-专注远程工作招聘交流-远程工作，从电鸭开始</title></head><body>
+<div>验证码加载中...</div><button>点击验证</button>
+<footer>电鸭是国内最早的远程工作社区。© 2019-2026 eleduck.com 版权所有 电鸭陕ICP备2025065785号-1</footer></body></html>"""
+
+
+class BotCheckTests(unittest.TestCase):
+    def test_a_bot_check_page_is_never_passed_on_as_a_job(self):
+        from jobradar.collectors.listing import is_challenge
+
+        self.assertTrue(is_challenge(CHALLENGE))
+        self.assertFalse(is_challenge(POST_1))
+        pages = {"https://eleduck.com/": LIST_PAGE, "https://eleduck.com/posts/Abc123": CHALLENGE,
+                 "https://eleduck.com/posts/Def456?from=list": POST_2}
+        self.assertEqual([i.url for i in collector(pages).fetch(ctx())], ["https://eleduck.com/posts/Def456?from=list"])
+        pages["https://eleduck.com/posts/Def456?from=list"] = CHALLENGE
+        with self.assertRaises(CollectorError) as cm:
+            list(collector(pages).fetch(ctx()))
+        self.assertIn("bot check", str(cm.exception))
+
+    def test_a_bot_check_instead_of_the_list(self):
+        with self.assertRaises(CollectorError) as cm:
+            list(collector({"https://eleduck.com/": CHALLENGE}).fetch(ctx()))
+        self.assertIn("bot check (CAPTCHA)", str(cm.exception))
+
+
 class PttTests(unittest.TestCase):
     def test_board_feed(self):
         items = list(RssCollector.parse(ATOM, "ptt-soft_job"))
