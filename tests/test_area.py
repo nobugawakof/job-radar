@@ -38,6 +38,11 @@ CASES = [
     ("Senior backend engineer. Remote, US only.", "drop"),
     ("Backend engineer. Location: Berlin, Germany.", "drop"),
     ("We're hiring a backend engineer to build our APIs. Apply at jobs@acme.io", "review"),
+    # The two X posts the owner was sent: India, given away by a small city, a flag or the pay
+    ("HIRING: Backend Developer (Python) @ FreJun\n₹5–9 LPA\nFully Remote\n1–3 yrs experience\nDM to apply", "drop"),
+    ("HIRING: Full Stack Developer Intern\nJiifto\nBhopal, Madhya Pradesh 🇮🇳\nRemote | Full-time Internship", "drop"),
+    ("Remote backend engineer, salary PKR 300k, apply by DM", "drop"),
+    ("Remote Go engineer 🇸🇬 team, apply by DM", "send"),
     # Chinese: kept, unless one clearly names somewhere else (then Review)
     ("招聘后端工程师，负责核心服务开发，要求三年以上 Go 经验，远程办公。", "send"),
     ("【上海】招聘后端开发工程师，熟悉 Python 和 MySQL，薪资面议。", "send"),

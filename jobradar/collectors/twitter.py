@@ -12,6 +12,7 @@ The token comes from ``x_bearer_token`` in config.toml (or the
 
 from __future__ import annotations
 
+import html
 import json
 import os
 from datetime import timedelta, timezone
@@ -24,6 +25,11 @@ from .base import Collector, CollectorError, FetchContext, HttpClient, each_item
 from .registry import register
 
 _SEARCH_URL = "https://api.twitter.com/2/tweets/search/recent"
+MAX_RESULTS = 25          # per search per check: X counts every post read against the plan
+# Excluded inside the search itself, so posts outside the owner's area
+# (Greater China + Southeast Asia) aren't even read. Query limit: 512 chars.
+EXCLUDE = ("-India -Indian -Pakistan -Bangladesh -Nigeria -LPA -INR -Bangalore -Bengaluru -Hyderabad -Pune "
+           "-Chennai -Noida -Gurugram -Gurgaon -Mumbai -Delhi -Kolkata -Bhopal -Karachi -Lahore -Islamabad")
 
 
 @register("twitter")
@@ -45,8 +51,12 @@ class TwitterCollector(Collector):
                 "X (Twitter) bearer token missing: set x_bearer_token in config.toml "
                 "(requires a paid X API plan)"
             )
+        query = self.query
+        if self.config.get("x_exclude", True) and len(query) + len(EXCLUDE) + 1 <= 512:
+            query = f"{query} {EXCLUDE}"
+        size = max(10, min(100, int(self.config.get("max_results") or MAX_RESULTS)))   # X allows 10-100
         url = (
-            f"{_SEARCH_URL}?query={quote(self.query)}&max_results=100"
+            f"{_SEARCH_URL}?query={quote(query)}&max_results={size}"
             "&tweet.fields=created_at,author_id"
         )
         # Only what's new since the last check: X counts every post read
@@ -81,7 +91,7 @@ class TwitterCollector(Collector):
 
     @staticmethod
     def _item(tweet: Any, source_name: str) -> RawItem | None:
-        text = (tweet.get("text") or "").strip()
+        text = html.unescape(tweet.get("text") or "").strip()      # X sends "&amp;" etc.
         if not text:
             return None
         tid = str(tweet.get("id"))

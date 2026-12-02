@@ -4,6 +4,7 @@ Job search, and only new posts read each check. No network."""
 import json
 import unittest
 from datetime import datetime, timedelta, timezone
+from urllib.parse import unquote
 
 from jobradar.collectors.base import CollectorError, FetchContext
 from jobradar.collectors.twitter import TwitterCollector
@@ -65,3 +66,15 @@ class CollectorTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class QuotaTests(unittest.TestCase):
+    def test_excludes_south_asia_and_reads_25_at_most(self):
+        http = FakeHttp({"data": [{"id": "1", "text": "Students &amp; recent graduates", "created_at": "2026-12-02T10:00:00Z"}]})
+        c = TwitterCollector(name="x", tier="A", http=http, config={"query": "hiring remote -is:retweet", "x_bearer_token": "B"})
+        items = list(c.fetch(FetchContext(since=None, now=NOW, user_agent="t")))
+        url = http.calls[0][0]
+        self.assertIn("max_results=25", url)
+        for word in ("-India", "-Pakistan", "-LPA", "-Bangalore"):
+            self.assertIn(word, unquote(url))
+        self.assertEqual(items[0].raw_text, "Students & recent graduates")     # no "&amp;"

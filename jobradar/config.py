@@ -193,8 +193,9 @@ def load(path: str | os.PathLike[str] | None = None) -> Config:
 
     kwargs = {k: v for k, v in data.items() if k in _KNOWN}
     # Older configs had a yes/no switch for jobs with no stated location.
-    if "unknown_location" not in data and isinstance(data.get("send_unknown_location"), bool):
-        kwargs["unknown_location"] = "send" if data["send_unknown_location"] else "drop"
+    # Jobs that don't say where they hire always wait in Review (owner's rule);
+    # a "send"/"drop" saved by the old dropdown or switch is ignored.
+    kwargs.pop("unknown_location", None)
     # Older configs had a yearly salary floor; the floor is monthly now.
     if "min_salary_usd_month" not in data and isinstance(data.get("min_salary_usd"), (int, float)) \
             and data["min_salary_usd"] > 0:

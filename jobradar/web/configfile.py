@@ -100,6 +100,7 @@ def mask(value: str) -> str:
 # --------------------------------------------------------------- validation
 # Settings the owner fixed; the dashboard can't change them.
 FIXED = {"remote_only": "Only remote jobs are searched; that can't be changed.",
+         "unknown_location": "Jobs that don't say where they hire always wait in Review.",
          "apply_min_score": "The fit score needed is fixed at 90 or more."}
 
 

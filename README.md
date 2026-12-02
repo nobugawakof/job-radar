@@ -390,9 +390,11 @@ China, Reddit `/r/<sub>`, X/Twitter, Bluesky, PTT boards, 电鸭 Eleduck,
   English "hiring developer" search. Retweets are skipped. It needs a
   **paid X API plan** (X's free plan can't read posts; check current prices
   at developer.x.com): paste the plan's **Bearer token** in **Job search → X
-  (Twitter)**. Each check reads only posts newer than the last check (X
-  counts every post read against the plan's monthly limit), up to 100 per
-  search; recent search reaches back 7 days.
+  (Twitter)**. To save the plan's monthly read limit, each check reads only
+  posts newer than the last check, at most 25 per search, and every search
+  excludes South Asia at X's side (`-India -Pakistan -LPA -Bangalore …`, see
+  `EXCLUDE` in `collectors/twitter.py`), so those posts aren't even read.
+  Recent search reaches back 7 days.
 - **Douban groups** (`douban.com/group/<id>`) and **Baidu Tieba** forums
   (`tieba.baidu.com/f?kw=<name>`): the newest topics of a public group or
   forum, read like the sites below (best effort; other Douban pages need a
@@ -834,8 +836,11 @@ these stages, in order; a posting must pass all the ones you've configured:
      area. One that clearly names somewhere else (工作地点：美国…) goes to
      **Review**.
    - **English posts** are kept only when they name a place in the area or
-     say worldwide. One that doesn't say goes to **Review**; one clearly
-     elsewhere ("US only", "Berlin") is dropped.
+     say worldwide. One that doesn't say goes to **Review** (always: an old
+     "send" or "drop" choice in `config.toml` is ignored); one clearly
+     elsewhere ("US only", "Berlin", "Bhopal") is dropped. With no place
+     named, a flag emoji (🇮🇳) or a pay currency used in one country (₹ / LPA,
+     PKR, BDT, ₦) counts as the place.
 
    You decide on everything in Review (dashboard tab or the bot's ✅/❌
    buttons) before it's sent. To use another area, set `regions` in

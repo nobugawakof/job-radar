@@ -81,6 +81,21 @@ undo it by accident.
   session is not moved (the user links their own again).
 - Applications stays on the admin page (everyone's, for oversight).
 
+## Indian jobs from X reached the owner (fixed)
+- Cause 1: the owner's config.toml kept `unknown_location = "send"` from the
+  removed dropdown, so "location not stated" jobs were sent, not reviewed.
+  `load()` now ignores `unknown_location` (and `send_unknown_location`): it's
+  always "review"; the dashboard can't save it (`FIXED`).
+- Cause 2: "Bhopal, Madhya Pradesh 🇮🇳" and "₹5–9 LPA" weren't recognised.
+  places.py knows more Indian/Pakistani/Bangladeshi cities and states;
+  `places.flags` (regional-indicator pairs) and `places.currency_country`
+  (₹/INR/LPA/lakh/crore → IN, PKR, BDT/৳, ₦/NGN) are used by
+  `geo.region_check` only when no place name was found.
+- X quota: `EXCLUDE` (South Asia terms) is appended to every search when it
+  fits X's 512-char query limit (`x_exclude = false` in a [[sources]] block
+  turns it off), and `max_results` is 25 instead of 100. Tweet text is
+  `html.unescape`d (X sends `&amp;`).
+
 ## X (Twitter) set up from the dashboard (owner's choice)
 - The X collector (official API v2 recent search, Bearer token) existed but
   was config-only with a fixed English query. Now: `x_bearer_token` field on
