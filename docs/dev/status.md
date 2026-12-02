@@ -22,6 +22,8 @@ come from the audit the owner works through one item at a time; keep them.
   (the on-page addresses/QR card was removed at the owner's request).
 - Bot tab renamed "Scrape bot settings"; automatic checks moved there from Overview.
 - Backup & restore moved from Overview to its own Backup tab (admin only).
+- Ways in for login-walled platforms: forward a job to the bot; job-alert emails (IMAP, read-only);
+  Douban groups and Tieba forums (list-page reader).
 - Semi-auto mode: the application (message + résumé) goes to the user's bot chat with an "Open chat"
   button; Auto falls back to it for users without a Telegram login.
 - New sources: PTT boards (Atom), 电鸭 Eleduck, 程序员客栈 Proginn, 码市 Codemart (list page → posts).
@@ -51,7 +53,8 @@ come from the audit the owner works through one item at a time; keep them.
 | V2 | Telegram account: login (each user's own API ID/hash), applying, **conversation sync and replies**; **reading public channels through the t.me/s web preview** |
 | V3 | Gemini and Claude calls, including Chinese drafts, **résumé tailoring and résumé import**, and **the final match check (how strict it is on real posts)** |
 | V4 | SMTP email |
-| V5 | Live sites (HN, WeWorkRemotely, Reddit, V2EX, Ruby China, Bluesky; Bluesky search may need a login), **PTT Atom feeds, and the list-page reader on 电鸭 / 程序员客栈 / 码市 (never reached from the sandbox; built from sample pages)** |
+| V11 | Forwarding jobs to the real bot; job-alert emails from a real mailbox (Gmail app password, real LinkedIn/JobsDB alert layouts) |
+| V5 | Live sites (HN, WeWorkRemotely, Reddit, V2EX, Ruby China, Bluesky; Bluesky search may need a login), **PTT Atom feeds, and the list-page reader on 电鸭 / 程序员客栈 / 码市 / Douban groups / Tieba (never reached from the sandbox; built from sample pages)** |
 | V6 | The Windows .exe on real Windows, **including finding Microsoft YaHei/SimHei for the résumé PDF** |
 | V10 | Several real users at once: each Telegram login, /start chat linking, alerts fan-out, and auto-apply per user |
 | V9 | Opening the dashboard from a real phone on home Wi-Fi and through Tailscale (and the Windows firewall prompt) |

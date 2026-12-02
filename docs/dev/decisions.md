@@ -81,6 +81,32 @@ undo it by accident.
   session is not moved (the user links their own again).
 - Applications stays on the admin page (everyone's, for oversight).
 
+## Login-walled platforms: forward, job-alert emails, Douban/Tieba (owner's choice)
+- The owner asked for code that bypasses the anti-scraping of WeChat,
+  Xiaohongshu, BOSS直聘 etc. Declined: logging in with automation, copying
+  request signatures or solving CAPTCHAs breaks their terms and can be a crime
+  in China (非法获取计算机信息系统数据罪). Offered instead, all chosen:
+- **Forward to the bot**: `BotInbox.on_private` gets every private non-command
+  message; `Service._forwarded` accepts it only from the admin's chat or a
+  user's `bot_chat_id`, refuses bare links (<30 chars of non-URL text), stores
+  it as a bot post on channel `_forwarded`; the always-on `forwarded` source
+  (`collectors/forwarded.py`, `classifier_prior` 1.0) reads it at the next
+  check. Added in `build_sources` after the defaults decision, so the built-in
+  sites still apply when no site is listed.
+- **Job-alert emails**: `collectors/imap.py` (stdlib imaplib/email):
+  select read-only, SEARCH SINCE, FETCH BODY.PEEK[] (never marks read), last
+  50 emails within `imap_days`. `split_jobs`: one item per job-like link with
+  the up-to-4 lines before it; unsubscribe/settings links ignored; no job
+  links → the whole email. HTML parts are turned into "text <url>". Source
+  `email-alerts` exists once `imap_host` and `imap_user` are set; password is
+  a secret (SECRET_KEYS, env `JOBRADAR_IMAP_PASSWORD`). Card on Job search.
+- **Douban groups / Tieba**: listing collector with `link_pattern`
+  (`/group/topic/<n>` from `/group/<id>/discussion`; `/p/<n>` from
+  `f?kw=`). Tieba puts its thread list in an HTML comment, so `_Links` parses
+  links inside comments. douban.com left UNSUPPORTED except group links.
+  Tieba source names use a sha1 of a Chinese forum name (Python's `hash()` is
+  randomised per process and once made names change on every restart).
+
 ## Semi-auto mode (owner's request)
 - my.telegram.org kept refusing to create apps ("Too many attempts"), so users
   may never get an API ID. `apply_mode = "semi"`: the Applier runs as usual

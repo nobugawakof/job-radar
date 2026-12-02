@@ -123,6 +123,14 @@ class Config:
     telegram_api_hash: str | None = None
     telegram_phone: str | None = None           # e.g. "+60123456789" (only used by `telegram-login`)
     telegram_session_path: str = "jobradar-user.session"
+    # Job-alert emails read over IMAP (read-only). For Gmail: imap.gmail.com and an App Password.
+    imap_host: str | None = None
+    imap_port: int = 993
+    imap_user: str | None = None
+    imap_password: str | None = None
+    imap_folder: str = "INBOX"
+    imap_days: int = 3                          # how far back to look at the first check
+
     # Email (SMTP). For Gmail use smtp.gmail.com:587 and an App Password.
     smtp_host: str | None = None
     smtp_port: int = 587
@@ -214,6 +222,7 @@ def load(path: str | os.PathLike[str] | None = None) -> Config:
         "telegram_api_id": os.environ.get("JOBRADAR_TELEGRAM_API_ID"),
         "telegram_api_hash": os.environ.get("JOBRADAR_TELEGRAM_API_HASH"),
         "smtp_password": os.environ.get("JOBRADAR_SMTP_PASSWORD"),
+        "imap_password": os.environ.get("JOBRADAR_IMAP_PASSWORD"),
     }
     for field_name, env_value in overrides.items():
         value = env_value or data.get(field_name)
@@ -255,4 +264,11 @@ def build_sources(cfg: Config, path: str | os.PathLike[str] | None) -> list[dict
             continue
         explicit.append(block)
     combined = resolved + explicit
-    return combined if combined else [dict(s) for s in DEFAULT_SOURCES]
+    out = combined if combined else [dict(s) for s in DEFAULT_SOURCES]
+    # Always-on extras (they don't count as "your sites", so the defaults still apply).
+    if cfg.imap_host and cfg.imap_user:
+        out.append({"name": "email-alerts", "type": "imap", "tier": "A"})
+    if cfg.telegram_bot_token:
+        # jobs forwarded to the bot; the sender chose them, so the classifier trusts them
+        out.append({"name": "forwarded", "type": "forwarded", "tier": "A", "classifier_prior": 1.0})
+    return out

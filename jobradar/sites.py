@@ -9,9 +9,11 @@ a clear warning.
 
 from __future__ import annotations
 
+import hashlib
 import logging
 import re
 from typing import Any
+import urllib.parse
 from urllib.parse import urlparse
 
 log = logging.getLogger("jobradar.sites")
@@ -20,7 +22,7 @@ log = logging.getLogger("jobradar.sites")
 UNSUPPORTED = {
     "zhipin.com": "BOSS直聘", "lagou.com": "拉勾", "liepin.com": "猎聘",
     "zhaopin.com": "智联招聘", "bossjob.us": "Bossjob", "weibo.com": "Weibo",
-    "douban.com": "豆瓣", "linkedin.com": "LinkedIn",
+    "linkedin.com": "LinkedIn",
 }
 
 
@@ -95,6 +97,32 @@ def _resolve_one(host: str, base: str, path: str, raw: str, quiet: bool = False)
             log.warning("skipping %s — only public channel links (t.me/<channel>) can be read", raw)
         return []
 
+    if base == "douban.com":
+        # Only public group pages; the rest of Douban needs a login.
+        m = re.search(r"/group/([A-Za-z0-9_-]+)", path)
+        if not m or m.group(1) in ("topic", "explore", "search"):
+            if not quiet:
+                log.warning("skipping %s — only Douban group links (douban.com/group/<id>) can be read", raw)
+            return []
+        gid = m.group(1)
+        return [{"name": f"douban-{gid.lower()}", "type": "listing", "tier": "B",
+                 "url": f"https://www.douban.com/group/{gid}/discussion",
+                 "link_pattern": r"^/group/topic/\d+/?$", "max_posts": 10}]
+
+    if host == "tieba.baidu.com":
+        kw = urllib.parse.parse_qs(urllib.parse.urlparse(raw if "://" in raw else "https://" + raw).query).get("kw", [""])[0]
+        if not kw:
+            if not quiet:
+                log.warning("skipping %s — use a forum link like tieba.baidu.com/f?kw=<name>", raw)
+            return []
+        slug = _safe_name(kw)   # a Chinese forum name has no ASCII: use a stable short hash instead
+        if slug == "site":
+            slug = hashlib.sha1(kw.encode()).hexdigest()[:10]
+        return [{"name": "tieba-" + slug,
+                 "type": "listing", "tier": "B",
+                 "url": "https://tieba.baidu.com/f?" + urllib.parse.urlencode({"kw": kw}),
+                 "link_pattern": r"^/p/\d+$", "max_posts": 10}]
+
     if base == "ptt.cc":
         # Taiwan's PTT boards have public Atom feeds; Soft_Job is the software job board.
         board = _slug(path, "/bbs") or "Soft_Job"
@@ -143,6 +171,10 @@ def _resolve_text(raw: str, *, quiet: bool = False) -> tuple[list[dict[str, Any]
     found = _resolve_one(host, base, path, text, quiet)
     if not found and base in ("t.me", "telegram.me", "telegram.dog"):
         return [], "Only public channel links can be read (t.me/name), not invite links."
+    if not found and base == "douban.com":
+        return [], "Only Douban group links can be read (douban.com/group/<id>); the rest needs a login."
+    if not found and host == "tieba.baidu.com":
+        return [], "Use a Tieba forum link, like tieba.baidu.com/f?kw=远程工作."
     return found, ""
 
 
@@ -177,7 +209,9 @@ def describe(raw: str) -> dict[str, Any]:
     elif name.startswith("ptt-"):
         out.update(kind="PTT", detail="Board " + name[4:] + ", read as a feed.")
     elif typ == "listing":
-        label = {"eleduck": "电鸭 Eleduck", "proginn": "程序员客栈 Proginn", "codemart": "码市 Codemart"}.get(name, "Web page")
+        label = {"eleduck": "电鸭 Eleduck", "proginn": "程序员客栈 Proginn", "codemart": "码市 Codemart"}.get(
+            name, "豆瓣小组 Douban group" if name.startswith("douban-") else "百度贴吧 Tieba" if name.startswith("tieba-")
+            else "Web page")
         out.update(kind=label, detail="Best effort: reads the newest posts from its list page.")
     elif typ == "rss":
         out.update(kind="Feed", detail="RSS/Atom feed: reliable.")

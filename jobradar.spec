@@ -26,6 +26,8 @@ a = Analysis(
         "jobradar.collectors.telegram",
         "jobradar.collectors.scrape",
         "jobradar.collectors.listing",
+        "jobradar.collectors.forwarded",
+        "jobradar.collectors.imap",
         "jobradar.collectors.twitter",
         "jobradar.apply.engine",
         "jobradar.apply.senders",

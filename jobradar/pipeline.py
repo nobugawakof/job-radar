@@ -280,7 +280,8 @@ class Pipeline:
         # Make credentials from the config file available to collectors that
         # need them (Reddit, X). A source block can still override per source.
         for key in ("reddit_client_id", "reddit_client_secret", "x_bearer_token",
-                    "telegram_bot_token", "telegram_api_id", "telegram_api_hash", "telegram_session_path"):
+                    "telegram_bot_token", "telegram_api_id", "telegram_api_hash", "telegram_session_path",
+                    "imap_host", "imap_port", "imap_user", "imap_password", "imap_folder", "imap_days"):
             cfg.setdefault(key, getattr(self.config, key, None))
         ctx = FetchContext(since=since, now=now, user_agent=self.config.user_agent,
                            request_interval_s=interval, config=cfg,

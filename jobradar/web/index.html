@@ -511,6 +511,15 @@ input[type=password] { width: 100%; }
       </div>
 
       <div class="card stack">
+        <div class="card-head"><h3>Job-alert emails</h3><span id="imap-status"></span></div>
+        <div class="grid2">
+          <div class="field"><label for="imap-host">Mail server (IMAP)</label><input id="imap-host" type="text" placeholder="imap.gmail.com" spellcheck="false" data-k="imap_host"></div>
+          <div class="field"><label for="imap-user">Email address</label><input id="imap-user" type="text" autocomplete="off" spellcheck="false" data-k="imap_user"></div>
+          <div class="field"><label for="imap-pass">Password (app password)</label><input id="imap-pass" type="password" autocomplete="off" data-k="imap_password" data-secret></div>
+        </div>
+      </div>
+
+      <div class="card stack">
         <h3>Filters</h3>
         <div class="field"><label>Keywords</label>
           <div class="chips" data-k="keywords" data-ph="Type a keyword and press Enter"></div></div>
@@ -810,6 +819,8 @@ function renderSites(force) {
       + `<button class="btn small" type="button" data-src-remove="${i}">Remove</button></div>`;
   }).join("");
   $("#src-list").classList.toggle("hidden", !srcList.length);
+  const mail = S.sources.find((x) => x.name === "email-alerts");
+  $("#imap-status").innerHTML = mail ? srcStatus(["email-alerts"]) : "";
   $$("[data-src-remove]").forEach((b) => b.onclick = () => { srcList.splice(Number(b.dataset.srcRemove), 1); srcChanged(); });
   $$("#src-list [data-enable]").forEach((b) => b.onclick = () => busy(b, async () => { S = await api("POST", "/api/sources/enable", { name: b.dataset.enable }); render(); toast("Turned back on."); }));
 }

@@ -130,6 +130,7 @@ class Service:
         if self.inbox is not None:
             self.inbox.on_button("rv:", self._review_button)
             self.inbox.on_start(self._link_chat)
+            self.inbox.on_private(self._forwarded)
 
     # ------------------------------------------------------------ accounts
     def members(self) -> list[dict]:
@@ -162,6 +163,29 @@ class Service:
             self.transport.send_message(chat, text)
         if pdf is not None and hasattr(self.transport, "send_document"):
             self.transport.send_document(chat, pdf, caption=pdf.name)
+
+    def _forwarded(self, chat: dict, msg: dict) -> str | None:
+        """A job forwarded to the bot by the owner or a linked user."""
+        import re
+
+        from .apply import language
+        from .collectors.forwarded import CHANNEL
+        from .state import iso, utcnow
+
+        lang = language.ui(self.config.message_language)
+        cid = str(chat.get("id"))
+        known = {str(self.config.telegram_chat_id or "")} | set(self.user_chats())
+        if cid not in known:
+            return language.t("forward_unknown", lang)
+        text = (msg.get("text") or msg.get("caption") or "").strip()
+        if not text:
+            return None
+        if len(re.sub(r"https?://\S+", "", text).strip()) < 30:
+            return language.t("forward_link_only", lang)
+        when = iso(utcnow())
+        self.state.add_bot_post(cid, int(msg.get("message_id") or 0), CHANNEL, when, text)
+        log.info("a job was forwarded to the bot; it's checked at the next run")
+        return language.t("forward_ok", lang)
 
     def _link_chat(self, chat: dict, code: str) -> str | None:
         """"/start CODE" from the dashboard's "Link my bot chat" button."""

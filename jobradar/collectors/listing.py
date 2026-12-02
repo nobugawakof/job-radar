@@ -43,6 +43,12 @@ class _Links(HTMLParser):
             if href:
                 self.hrefs.append(href)
 
+    def handle_comment(self, data):
+        if "<a" in data:           # some sites (Tieba) put the real list in an HTML comment
+            inner = _Links()
+            inner.feed(data)
+            self.hrefs.extend(inner.hrefs)
+
 
 class _Text(HTMLParser):
     """Title and readable text of one post page (prefers <article>/<main>)."""

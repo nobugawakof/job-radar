@@ -42,6 +42,12 @@ PHRASES = {
                        "en": "Email {contact}, subject: {subject}\nUse the message below as the text and attach "
                              "the résumé PDF that follows."},
     "open_chat": {"zh": "打开与 {contact} 的对话", "en": "Open chat with {contact}"},
+    "forward_ok": {"zh": "收到 ✅ 下次检查时会处理这条职位（也可以在网页上点 Check now）。",
+                   "en": "Got it ✅ This job is checked at the next run (or press Check now on the dashboard)."},
+    "forward_link_only": {"zh": "只有链接我打不开（需要登录的网站）。请转发或复制职位的文字内容。",
+                          "en": "I can't open that link (the site needs a login). Forward or paste the job's text instead."},
+    "forward_unknown": {"zh": "这个对话还没有关联 Job Radar 账号。请先在网页的 My Telegram 里点 Link my bot chat。",
+                        "en": "This chat isn't linked to a Job Radar account yet. Use Link my bot chat on My Telegram first."},
     "handover_file": {"zh": "📎 {title} 的简历", "en": "📎 Résumé for {title}"},
     "applied": {"zh": "✅ <b>已投递</b>，通过 {channel} {contact}（{fit}）",
                 "en": "✅ <b>Applied</b> via {channel} {contact} ({fit})"},

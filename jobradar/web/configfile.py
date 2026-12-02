@@ -28,7 +28,7 @@ from ..config import Config
 
 SECRET_KEYS = (
     "telegram_bot_token", "anthropic_api_key", "gemini_api_key", "reddit_client_secret",
-    "x_bearer_token", "telegram_api_hash", "smtp_password",
+    "x_bearer_token", "telegram_api_hash", "smtp_password", "imap_password",
 )
 
 ENV_FOR = {
@@ -37,6 +37,7 @@ ENV_FOR = {
     "reddit_client_id": "JOBRADAR_REDDIT_CLIENT_ID", "reddit_client_secret": "JOBRADAR_REDDIT_CLIENT_SECRET",
     "x_bearer_token": "JOBRADAR_X_BEARER_TOKEN", "telegram_api_id": "JOBRADAR_TELEGRAM_API_ID",
     "telegram_api_hash": "JOBRADAR_TELEGRAM_API_HASH", "smtp_password": "JOBRADAR_SMTP_PASSWORD",
+    "imap_password": "JOBRADAR_IMAP_PASSWORD",
 }
 
 SECTIONS: list[tuple[str, list[str]]] = [
@@ -61,6 +62,8 @@ SECTIONS: list[tuple[str, list[str]]] = [
      ["telegram_api_id", "telegram_api_hash", "telegram_phone", "telegram_session_path"]),
     ("Email (auto-apply)",
      ["smtp_host", "smtp_port", "smtp_ssl", "smtp_user", "smtp_password", "smtp_from"]),
+    ("Job-alert emails (read-only)",
+     ["imap_host", "imap_port", "imap_user", "imap_password", "imap_folder", "imap_days"]),
     ("API tokens for optional sources",
      ["reddit_client_id", "reddit_client_secret", "x_bearer_token"]),
 ]

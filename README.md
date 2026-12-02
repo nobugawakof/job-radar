@@ -323,6 +323,29 @@ LinkedIn…) isn't added; the page says why. Changes are saved at once and
 used from the next check. With no sources at all, three built-in ones are
 used (Hacker News, We Work Remotely, Bluesky).
 
+**Jobs from sites Job Radar can't read** (WeChat, Xiaohongshu, BOSS直聘,
+LinkedIn… anything behind a login): two ways in.
+
+- **Forward them to the bot.** In Telegram, forward or paste the job's text
+  to the Job Radar bot (from the admin's chat or a user's linked chat). The
+  bot answers "Got it", and at the next check the job goes through the same
+  filters, AI check, alerts and auto-apply as any other. A bare link isn't
+  enough (the bot can't open login-walled pages), so send the text. Messages
+  from chats that aren't linked are refused.
+- **Job-alert emails.** Subscribe to job alerts on those sites with your own
+  account, then fill in **Job search → Job-alert emails** (mail server, email
+  address, and an app password; for Gmail `imap.gmail.com` and an
+  [App Password](https://myaccount.google.com/apppasswords)). Each check reads
+  the last few days of email read-only (nothing is marked read, moved or
+  deleted) and turns each job link in an alert into its own job. The password
+  is kept in `config.toml` like the other keys (`imap_host`, `imap_port`,
+  `imap_user`, `imap_password`, `imap_folder`, `imap_days`). Use a mailbox
+  that mostly gets job alerts: other emails with job-like links are read too
+  (the filters and the AI check then drop what doesn't fit).
+
+Job Radar doesn't log in to those sites, solve their CAPTCHAs or copy their
+request signatures: that breaks their terms and, in China, can be illegal.
+
 **In `config.toml`** the same list is the `en` array (an older `cn` array is
 still read, and the dashboard folds it into `en` when you save). Each URL is
 turned into the right kind of source automatically:
@@ -354,6 +377,10 @@ China, Reddit `/r/<sub>`, X/Twitter, Bluesky, PTT boards, 电鸭 Eleduck,
 程序员客栈 Proginn, 码市 Codemart) and maps them to the correct collector:
 
 - **PTT** (`ptt.cc/bbs/Soft_Job`, or any board): the board's public Atom feed.
+- **Douban groups** (`douban.com/group/<id>`) and **Baidu Tieba** forums
+  (`tieba.baidu.com/f?kw=<name>`): the newest topics of a public group or
+  forum, read like the sites below (best effort; other Douban pages need a
+  login and can't be added).
 - **电鸭 `eleduck.com`, 程序员客栈 `proginn.com`, 码市 `codemart.com`**: no
   feed, so Job Radar opens the list page (the address you paste, or the
   site's home / project list), follows up to 10 links that look like single
