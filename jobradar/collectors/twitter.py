@@ -52,6 +52,9 @@ class TwitterCollector(Collector):
                 "(requires a paid X API plan)"
             )
         query = self.query
+        # Only posts with a link or an @mention: one with neither has no way to apply.
+        if "has:links" not in query and len(query) + 29 <= 512:
+            query = f"{query} (has:links OR has:mentions)"
         if self.config.get("x_exclude", True) and len(query) + len(EXCLUDE) + 1 <= 512:
             query = f"{query} {EXCLUDE}"
         size = max(10, min(100, int(self.config.get("max_results") or MAX_RESULTS)))   # X allows 10-100

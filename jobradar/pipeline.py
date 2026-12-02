@@ -27,6 +27,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Any, Callable
 
 from . import dedup, extraction
+from .apply.contacts import has_way_to_apply
 from .classifier import classify
 from .collectors.base import CollectorError, FetchContext, HttpClient, SourceBlocked
 from .collectors.registry import build_collector
@@ -52,6 +53,7 @@ class RunSummary:
     rejected_region: int = 0
     rejected_salary: int = 0
     rejected_excluded: int = 0
+    rejected_no_contact: int = 0
     rejected_ai: int = 0
     duplicates_merged: int = 0
     already_sent_skipped: int = 0
@@ -88,7 +90,8 @@ class RunSummary:
             "already_sent": self.already_sent_skipped, "reposts": self.reposts_skipped,
             "held_back": self.held_back, "delivered": self.delivered, "ai_vetoed": self.rejected_ai,
             "review": self.queued_review,
-            "rejected": {"keyword": self.rejected_keyword, "excluded": self.rejected_excluded,
+            "rejected": {"no contact": self.rejected_no_contact, "keyword": self.rejected_keyword,
+                         "excluded": self.rejected_excluded,
                          "remote": self.rejected_remote, "region": self.rejected_region,
                          "salary": self.rejected_salary, "old": self.skipped_old,
                          "by AI": self.rejected_ai},
@@ -157,6 +160,11 @@ class Pipeline:
                 continue
             if posting is None:
                 ps["not_job"] = ps.get("not_job", 0) + 1  # classifier said "not a posting"
+                continue
+            if self.config.require_contact and not has_way_to_apply(
+                    posting.description, source_url=posting.source_url, apply_url=posting.apply_url):
+                summary.rejected_no_contact += 1     # nothing to apply with: not worth reviewing or an AI call
+                ps["rej_no_contact"] = ps.get("rej_no_contact", 0) + 1
                 continue
             # Skip postings older than the configured age limit (dated ones only;
             # undated posts can't be aged out and are kept).
@@ -434,6 +442,12 @@ class Pipeline:
         from .delivery import review as review_fmt
         from .models import posting_to_dict
 
+        if self.config.require_contact:   # jobs queued before this rule, with no way to apply
+            for item in self.state.review_pending(1000):
+                p = (self.state.review_get(item["id"]) or {}).get("posting") or {}
+                if not has_way_to_apply(p.get("description") or "", source_url=p.get("source_url"),
+                                        apply_url=p.get("apply_url")):
+                    self.state.review_resolve(item["id"], "rejected", "no contact")
         for fp in self.state.review_expire(self.config.review_expiry_days):
             self.state.mark_sent(fp)  # never queued again
         new: list[tuple[int, dict[str, Any]]] = []

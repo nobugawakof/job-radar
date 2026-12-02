@@ -819,7 +819,16 @@ career-advice threads, laid-off venting, freelancer-for-hire ads — so a post l
 "「求助帖」5 年前端又被裁…" never reaches you. What survives then passes through
 these stages, in order; a posting must pass all the ones you've configured:
 
-0. **Blocklist** — `exclude_keywords` drops whole role categories you never
+0. **A way to apply** — a post must say how to apply: a Telegram contact
+   (`@name`, `t.me/name`), an email, a link to apply, or a messenger ID
+   (微信 / VX / QQ / WhatsApp…). Posts on social sites and forums (Telegram,
+   X, Reddit, V2EX, PTT, Douban, Tieba, 电鸭, HN, forwarded text) without one
+   are dropped at once, before Review, the AI check and alerts ("no contact"
+   in the last check's counts); a job-board page (We Work Remotely, links
+   from job-alert emails) is itself where you apply. Jobs already waiting in
+   Review without a way to apply are cleared at the next check. On X, the
+   search itself only returns posts with a link or an @mention.
+   **Blocklist** — `exclude_keywords` drops whole role categories you never
    want (e.g. `["marketing", "growth", "sales", "市场推广", "用户增长"]`), even
    when the post matches a wanted keyword. Use it for "engineering only" so a
    marketing post that says "data-driven" doesn't sneak in via the `data`

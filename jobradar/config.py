@@ -53,6 +53,9 @@ class Config:
     # Posts written in Chinese are taken to hire in that area unless they say
     # otherwise; one that clearly names somewhere else goes to Review.
     chinese_posts_local: bool = True
+    # A job must say how to apply (a contact, an email, a link, a messenger ID,
+    # or a job-board page); others are dropped before Review, AI and alerts.
+    require_contact: bool = True
     # With regions set, jobs that don't say where they hire (SRS FR-20/21):
     # "review" = ask you first (Telegram buttons / dashboard), "send" = send
     # them marked "location not stated", "drop" = drop them.

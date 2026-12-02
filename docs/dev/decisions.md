@@ -81,6 +81,19 @@ undo it by accident.
   session is not moved (the user links their own again).
 - Applications stays on the admin page (everyone's, for oversight).
 
+## A job must say how to apply (owner's rule)
+- Posts with no contact wasted Review and AI calls. `contacts.has_way_to_apply`
+  (email, messenger ID, any non-bot @handle that isn't the source channel,
+  t.me/name, a link that isn't a link to the post itself, or a source page
+  on a non-social host) runs right after classification in `Pipeline.run`;
+  misses count as `rejected_no_contact` ("no contact"). `config.require_contact`
+  (default true, not on the page) exists for tests. Pending Review items are
+  re-checked at each `_queue_for_review` and rejected via "no contact".
+- This is looser than `contacts.extract` on purpose: it only asks "can a
+  person apply?", while extract decides whom auto-apply messages (strict).
+- X queries get `(has:links OR has:mentions)` so contact-less posts aren't
+  read at all.
+
 ## Indian jobs from X reached the owner (fixed)
 - Cause 1: the owner's config.toml kept `unknown_location = "send"` from the
   removed dropdown, so "location not stated" jobs were sent, not reviewed.
