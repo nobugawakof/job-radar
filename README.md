@@ -349,8 +349,19 @@ is read twice or missed when many arrive. (An older setup with a Telegram
 login in `telegram_session_path` still reads channels through it.)
 
 Job Radar recognises common domains (Hacker News, WeWorkRemotely, V2EX, Ruby
-China, Reddit `/r/<sub>`, X/Twitter, Bluesky) and maps them to the correct
-collector. An unknown URL that looks like a feed (`.rss` / `.xml` / `.atom` /
+China, Reddit `/r/<sub>`, X/Twitter, Bluesky, PTT boards, 电鸭 Eleduck,
+程序员客栈 Proginn, 码市 Codemart) and maps them to the correct collector:
+
+- **PTT** (`ptt.cc/bbs/Soft_Job`, or any board): the board's public Atom feed.
+- **电鸭 `eleduck.com`, 程序员客栈 `proginn.com`, 码市 `codemart.com`**: no
+  feed, so Job Radar opens the list page (the address you paste, or the
+  site's home / project list), follows up to 10 links that look like single
+  posts, and reads each one. Best effort: it follows robots.txt, and if the
+  page is built by JavaScript (no post links in it) or keeps failing, the
+  source switches itself off after three checks and you're told. Paste a
+  category page (e.g. 电鸭's 招聘 category) to narrow it.
+
+ An unknown URL that looks like a feed (`.rss` / `.xml` / `.atom` /
 `/feed`) is fetched as RSS; anything else is a best-effort scrape. If both `en`
 and `cn` are empty, three built-in sources are used (Bluesky, Hacker News,
 WeWorkRemotely).
@@ -373,6 +384,7 @@ add `[[sources]]` blocks — they're used *in addition to* `en`/`cn`:
 | `twitter` (`x`) | A | `query` | Set `x_bearer_token` in config — **requires a paid X API plan** |
 | `telegram` | A | `channel` | Or just add `t.me/<channel>` / `@channel` under Sources. Reads public channels through the web preview (no login); otherwise only channels your bot was added to |
 | `scrape` | B | `url`, `block_pattern` | Best-effort HTML; expected to break |
+| `listing` | B | `url`, `link_pattern`, `max_posts` | List page → up to 10 post pages (电鸭, 程序员客栈, 码市); best effort |
 
 ### Chinese (and other non-English) jobs
 

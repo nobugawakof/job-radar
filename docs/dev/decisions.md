@@ -81,6 +81,25 @@ undo it by accident.
   session is not moved (the user links their own again).
 - Applications stays on the admin page (everyone's, for oversight).
 
+## Chinese-community sources: PTT, 电鸭, 程序员客栈, 码市 (owner's choice)
+- The owner asked which Chinese platforms can be read. Only public,
+  login-free, server-rendered pages qualify; WeChat, Xiaohongshu, Douyin,
+  Weibo, Zhihu, BOSS直聘, 猎聘, 拉勾, 脉脉, QQ, LINE, Dcard, LIHKG can't (login,
+  signed requests, anti-bot). The owner picked 电鸭, PTT Soft_Job and
+  程序员客栈 / 码市.
+- PTT: `sites.py` maps `ptt.cc/bbs/<board>` to `https://www.ptt.cc/atom/<board>.xml`
+  (existing RSS/Atom collector, Tier A).
+- The other three have no feed: new `listing` collector (Tier B). List page →
+  same-host links matching `link_pattern` (default: /posts|p|o|projects|
+  outsource|jobs|topics|threads|articles/<id>) → up to `max_posts` (10) post
+  pages → title (h1 or <title> minus " - Site") and text (article/main if it
+  has >80 chars, else the body minus nav/header/footer/script). robots.txt is
+  read once per check. No links → "may be built by JavaScript" error, so a
+  SPA (codemart may be one) auto-disables after 3 checks with an alert.
+- None of these sites was reachable from the sandbox: the parsers are tested
+  on hand-made sample pages only (status V5). The real list-page URLs and
+  post paths are best guesses; a pasted category URL is used as given.
+
 ## No Applications tab on the admin page (owner's request)
 - The admin doesn't apply, so its Queue was always empty and the all-users
   list wasn't wanted. The tab is user-only (`data-user-only`); the admin

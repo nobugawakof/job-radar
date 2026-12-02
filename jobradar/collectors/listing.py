@@ -1,0 +1,169 @@
+"""Listing-page collector (Tier B): a site's list of posts, then each post.
+
+For sites with no feed or API (电鸭 Eleduck, 程序员客栈 Proginn, 码市 Codemart),
+this opens the list page, picks the links that look like single posts
+(``link_pattern``, or a generic "/posts/<id>"-style guess), and reads up to
+``max_posts`` of them. It needs pages rendered on the server: a page built by
+JavaScript has no post links, and the source fails with a clear message (then
+auto-disables like any Tier B source).
+
+Like the scrape collector it follows robots.txt, fetches at the shared polite
+rate with an honest User-Agent, and never logs in or solves challenges.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import re
+import urllib.parse
+from html.parser import HTMLParser
+from typing import Any, Iterator
+
+from ..models import RawItem
+from .base import Collector, CollectorError, FetchContext, HttpClient, SourceBlocked
+from .registry import register
+from .scrape import robots_allows, robots_parser
+
+MAX_POSTS = 10
+MAX_CHARS = 6000
+# Paths that usually mean "one post / project / job".
+DEFAULT_LINK_PATTERN = (r"/(?:posts?|p|o|projects?|outsource|jobs?|topics?|t|threads?|articles?|a)"
+                        r"/[A-Za-z0-9_-]{3,}/?$")
+_SKIP = {"script", "style", "noscript", "nav", "header", "footer", "aside", "form", "svg"}
+
+
+class _Links(HTMLParser):
+    def __init__(self) -> None:
+        super().__init__(convert_charrefs=True)
+        self.hrefs: list[str] = []
+
+    def handle_starttag(self, tag, attrs):
+        if tag == "a":
+            href = dict(attrs).get("href")
+            if href:
+                self.hrefs.append(href)
+
+
+class _Text(HTMLParser):
+    """Title and readable text of one post page (prefers <article>/<main>)."""
+
+    def __init__(self) -> None:
+        super().__init__(convert_charrefs=True)
+        self.title = ""
+        self.h1 = ""
+        self._in_title = self._in_h1 = False
+        self._skip = 0
+        self._main = 0
+        self.all: list[str] = []
+        self.main: list[str] = []
+
+    def handle_starttag(self, tag, attrs):
+        if tag in _SKIP:
+            self._skip += 1
+        elif tag in ("article", "main"):
+            self._main += 1
+        elif tag == "title":
+            self._in_title = True
+        elif tag == "h1":
+            self._in_h1 = True
+        if tag in ("br", "p", "div", "li", "h1", "h2", "h3", "tr"):
+            self._add("\n")
+
+    def handle_endtag(self, tag):
+        if tag in _SKIP and self._skip:
+            self._skip -= 1
+        elif tag in ("article", "main") and self._main:
+            self._main -= 1
+        elif tag == "title":
+            self._in_title = False
+        elif tag == "h1":
+            self._in_h1 = False
+
+    def handle_data(self, data):
+        if self._in_title:
+            self.title += data
+        if self._in_h1:
+            self.h1 += data
+        if not self._skip:
+            self._add(data)
+
+    def _add(self, s):
+        self.all.append(s)
+        if self._main:
+            self.main.append(s)
+
+    def text(self) -> str:
+        raw = "".join(self.main) if len("".join(self.main).strip()) > 80 else "".join(self.all)
+        lines = [re.sub(r"[ \t ]+", " ", ln).strip() for ln in raw.splitlines()]
+        return "\n".join(ln for ln in lines if ln)[:MAX_CHARS]
+
+
+def post_links(html: str, base_url: str, pattern: str, limit: int = MAX_POSTS) -> list[str]:
+    """Absolute links to single posts on the same site, in page order, unique."""
+    p = _Links()
+    p.feed(html)
+    host = urllib.parse.urlparse(base_url).netloc.lower().removeprefix("www.")
+    try:
+        rx = re.compile(pattern)
+    except re.error as e:
+        raise CollectorError(f"link_pattern isn't a valid regular expression: {e}") from e
+    out: list[str] = []
+    for href in p.hrefs:
+        url = urllib.parse.urljoin(base_url, href.strip()).split("#")[0]
+        u = urllib.parse.urlparse(url)
+        if u.scheme != "https" or u.netloc.lower().removeprefix("www.") != host:
+            continue
+        if rx.search(u.path) and url not in out:
+            out.append(url)
+        if len(out) >= limit:
+            break
+    return out
+
+
+def read_post(html: str) -> tuple[str, str]:
+    """(title, text) of one post page."""
+    t = _Text()
+    t.feed(html)
+    title = (t.h1 or t.title).strip()
+    title = re.split(r"\s+[-|_–—]\s+", title)[0].strip() if title else ""   # "Post - Site" → "Post"
+    return title, t.text()
+
+
+@register("listing")
+class ListingCollector(Collector):
+    type = "listing"
+
+    def __init__(self, *, name: str, tier: str, config: dict[str, Any], http: HttpClient):
+        self.name = name
+        self.tier = tier
+        self.config = config
+        self.http = http
+        self.url = config["url"]
+        self.pattern = config.get("link_pattern") or DEFAULT_LINK_PATTERN
+        self.max_posts = int(config.get("max_posts") or MAX_POSTS)
+
+    def fetch(self, ctx: FetchContext) -> Iterator[RawItem]:
+        rp = robots_parser(self.http, self.url)       # read once for the list and every post
+        if not robots_allows(self.http, self.url, ctx.user_agent, rp):
+            raise SourceBlocked(f"robots.txt disallows {self.url}")
+        _, body = self.http.get(self.url, accept="text/html")
+        links = post_links(body.decode("utf-8", "replace"), self.url, self.pattern, self.max_posts)
+        if not links:
+            raise CollectorError(f"no post links found on {self.url} (the page may be built by JavaScript)")
+        read = 0
+        for url in links:
+            if not robots_allows(self.http, url, ctx.user_agent, rp):
+                continue
+            try:
+                _, page = self.http.get(url, accept="text/html")
+            except CollectorError:
+                continue          # one unreadable post doesn't stop the rest
+            title, text = read_post(page.decode("utf-8", "replace"))
+            if not text:
+                continue
+            read += 1
+            body_text = text if not title or text.startswith(title) else f"{title}\n{text}"
+            yield RawItem(source=self.name, external_id=hashlib.sha1(url.encode()).hexdigest()[:16],
+                          raw_text=body_text, url=url, title_hint=title or None, posted_at=None)
+        if not read:
+            raise CollectorError(f"couldn't read any post from {self.url}")

@@ -95,6 +95,22 @@ def _resolve_one(host: str, base: str, path: str, raw: str, quiet: bool = False)
             log.warning("skipping %s — only public channel links (t.me/<channel>) can be read", raw)
         return []
 
+    if base == "ptt.cc":
+        # Taiwan's PTT boards have public Atom feeds; Soft_Job is the software job board.
+        board = _slug(path, "/bbs") or "Soft_Job"
+        return [{"name": f"ptt-{board.lower()}", "type": "rss", "tier": "A",
+                 "url": f"https://www.ptt.cc/atom/{board}.xml"}]
+
+    # Sites with no feed: read the list page, then each post (Tier B, best effort).
+    listing_sites = {"eleduck.com": ("eleduck", "https://eleduck.com/"),
+                     "proginn.com": ("proginn", "https://www.proginn.com/"),
+                     "codemart.com": ("codemart", "https://codemart.com/projects")}
+    if base in listing_sites:
+        name, home = listing_sites[base]
+        url = raw if "://" in raw else "https://" + raw
+        return [{"name": name, "type": "listing", "tier": "B",
+                 "url": url if path.strip("/") else home}]
+
     if base in ("x.com", "twitter.com"):
         return [{"name": "x", "type": "twitter", "tier": "A"}]
 
@@ -158,6 +174,11 @@ def describe(raw: str) -> dict[str, Any]:
         out.update(kind="We Work Remotely", detail="Remote programming jobs feed.")
     elif name == "ruby-china":
         out.update(kind="Ruby China", detail="Topics feed.")
+    elif name.startswith("ptt-"):
+        out.update(kind="PTT", detail="Board " + name[4:] + ", read as a feed.")
+    elif typ == "listing":
+        label = {"eleduck": "电鸭 Eleduck", "proginn": "程序员客栈 Proginn", "codemart": "码市 Codemart"}.get(name, "Web page")
+        out.update(kind=label, detail="Best effort: reads the newest posts from its list page.")
     elif typ == "rss":
         out.update(kind="Feed", detail="RSS/Atom feed: reliable.")
     else:
