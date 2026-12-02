@@ -503,11 +503,17 @@ input[type=password] { width: 100%; }
       <div class="card stack">
         <h3>Sources</h3>
         <div class="src-add">
-          <textarea id="src-new" rows="2" aria-label="Links to add" placeholder="https://t.me/webjobs_Ari&#10;https://v2ex.com/go/jobs"></textarea>
+          <textarea id="src-new" rows="2" aria-label="Links to add" placeholder="https://t.me/webjobs_Ari&#10;https://x.com/search?q=招聘 远程 web3"></textarea>
           <button class="btn primary" type="button" id="src-add-btn">Add</button>
         </div>
         <div id="src-problem" class="note warn small hidden"></div>
         <div class="src-list" id="src-list"></div>
+      </div>
+
+      <div class="card stack">
+        <div class="card-head"><h3>X (Twitter)</h3></div>
+        <div class="field"><label for="x-token">Bearer token <span class="muted small">(paid X API plan · <a href="https://developer.x.com/en/portal/dashboard" target="_blank" rel="noopener">developer.x.com</a>)</span></label>
+          <input id="x-token" type="password" autocomplete="off" data-k="x_bearer_token" data-secret></div>
       </div>
 
       <div class="card stack">

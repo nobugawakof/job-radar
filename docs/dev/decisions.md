@@ -81,6 +81,16 @@ undo it by accident.
   session is not moved (the user links their own again).
 - Applications stays on the admin page (everyone's, for oversight).
 
+## X (Twitter) set up from the dashboard (owner's choice)
+- The X collector (official API v2 recent search, Bearer token) existed but
+  was config-only with a fixed English query. Now: `x_bearer_token` field on
+  Job search (secret); `sites.py` maps `x.com/search?q=…` to that query and
+  `x.com/<account>` to `from:<account>`, adding `-is:retweet`; each link is
+  its own source (`x-<slug>` or a sha1 for non-ASCII). `start_time` = the last
+  check (at most 6d23h back) keeps reads, and so plan costs, low. 401/403/
+  429/402 become plain messages (403 usually means a plan without search).
+  Using X's official paid API is within X's terms; nothing is scraped.
+
 ## Forwarded links to public pages are read (owner's choice)
 - The owner asked whether a browser tool could read WeChat/QQ/Douyin/Weibo.
   Answer: only public pages; feeds and groups need a login or the app, and

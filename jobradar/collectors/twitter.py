@@ -14,7 +14,7 @@ from __future__ import annotations
 
 import json
 import os
-from datetime import datetime
+from datetime import timedelta, timezone
 from typing import Any, Iterator
 from urllib.parse import quote
 
@@ -49,7 +49,24 @@ class TwitterCollector(Collector):
             f"{_SEARCH_URL}?query={quote(self.query)}&max_results=100"
             "&tweet.fields=created_at,author_id"
         )
-        status, body = self.http.get(url, headers={"Authorization": f"Bearer {token}"})
+        # Only what's new since the last check: X counts every post read
+        # against the plan's monthly limit. Recent search reaches back 7 days.
+        if ctx.since:
+            start = max(ctx.since, ctx.now - timedelta(days=6, hours=23))
+            url += "&start_time=" + quote(start.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"))
+        try:
+            status, body = self.http.get(url, headers={"Authorization": f"Bearer {token}"})
+        except CollectorError as e:
+            msg = str(e)
+            if "HTTP 401" in msg:
+                raise CollectorError("X refused the Bearer token: paste it again (Job search → X)") from e
+            if "HTTP 403" in msg:
+                raise CollectorError("your X API plan doesn't include search (the free plan can't read posts; "
+                                     "a paid plan with search access is needed)") from e
+            if "HTTP 402" in msg or "429" in msg:
+                raise CollectorError("X says the plan's limit is reached (monthly reads or rate limit); "
+                                     "it's tried again at the next check") from e
+            raise
         for item in self.parse(body, self.name):
             if ctx.since and item.posted_at and item.posted_at <= ctx.since:
                 continue

@@ -383,6 +383,16 @@ China, Reddit `/r/<sub>`, X/Twitter, Bluesky, PTT boards, 电鸭 Eleduck,
 程序员客栈 Proginn, 码市 Codemart) and maps them to the correct collector:
 
 - **PTT** (`ptt.cc/bbs/Soft_Job`, or any board): the board's public Atom feed.
+- **X (Twitter)**: paste an X **search link** (search on x.com, then copy
+  the address, e.g. `https://x.com/search?q=招聘 远程 web3`) to search those
+  exact words, or an **account link** (`https://x.com/remoteok`) for that
+  account's posts. Each link is its own search; plain `x.com` uses a general
+  English "hiring developer" search. Retweets are skipped. It needs a
+  **paid X API plan** (X's free plan can't read posts; check current prices
+  at developer.x.com): paste the plan's **Bearer token** in **Job search → X
+  (Twitter)**. Each check reads only posts newer than the last check (X
+  counts every post read against the plan's monthly limit), up to 100 per
+  search; recent search reaches back 7 days.
 - **Douban groups** (`douban.com/group/<id>`) and **Baidu Tieba** forums
   (`tieba.baidu.com/f?kw=<name>`): the newest topics of a public group or
   forum, read like the sites below (best effort; other Douban pages need a

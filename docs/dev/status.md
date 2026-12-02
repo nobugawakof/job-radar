@@ -22,6 +22,7 @@ come from the audit the owner works through one item at a time; keep them.
   (the on-page addresses/QR card was removed at the owner's request).
 - Bot tab renamed "Scrape bot settings"; automatic checks moved there from Overview.
 - Backup & restore moved from Overview to its own Backup tab (admin only).
+- X (Twitter): Bearer token field, search and account links as sources, only new posts read.
 - Third AI provider: OpenAI-compatible (DeepSeek by default, Qwen etc. by address).
 - Ways in for login-walled platforms: forward a job to the bot; job-alert emails (IMAP, read-only);
   Douban groups and Tieba forums (list-page reader).
@@ -54,6 +55,7 @@ come from the audit the owner works through one item at a time; keep them.
 | V2 | Telegram account: login (each user's own API ID/hash), applying, **conversation sync and replies**; **reading public channels through the t.me/s web preview** |
 | V3 | Gemini, Claude and **OpenAI-compatible (DeepSeek/Qwen; JSON mode, real answers)** calls, including Chinese drafts, **résumé tailoring and résumé import**, and **the final match check (how strict it is on real posts)** |
 | V4 | SMTP email |
+| V12 | X API with a real paid Bearer token (search queries in Chinese, start_time, plan limits) |
 | V11 | Forwarding jobs to the real bot; job-alert emails from a real mailbox (Gmail app password, real LinkedIn/JobsDB alert layouts) |
 | V5 | Live sites (HN, WeWorkRemotely, Reddit, V2EX, Ruby China, Bluesky; Bluesky search may need a login), **PTT Atom feeds, and the list-page reader on 电鸭 / 程序员客栈 / 码市 / Douban groups / Tieba (never reached from the sandbox; built from sample pages)** |
 | V6 | The Windows .exe on real Windows, **including finding Microsoft YaHei/SimHei for the résumé PDF** |

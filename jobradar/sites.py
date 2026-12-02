@@ -140,7 +140,21 @@ def _resolve_one(host: str, base: str, path: str, raw: str, quiet: bool = False)
                  "url": url if path.strip("/") else home}]
 
     if base in ("x.com", "twitter.com"):
-        return [{"name": "x", "type": "twitter", "tier": "A"}]
+        # x.com/search?q=… → those search terms; x.com/<account> → that account's posts.
+        u = urllib.parse.urlparse(raw if "://" in raw else "https://" + raw)
+        q = urllib.parse.parse_qs(u.query).get("q", [""])[0].strip()
+        parts = [p for p in path.split("/") if p]
+        if not q and len(parts) == 1 and re.fullmatch(r"[A-Za-z0-9_]{1,15}", parts[0]) and parts[0].lower() not in (
+                "home", "explore", "search", "i", "settings", "messages", "notifications", "login", "signup"):
+            q = f"from:{parts[0]}"
+        if not q:
+            return [{"name": "x", "type": "twitter", "tier": "A"}]
+        slug = _safe_name(q.lower())
+        if len(slug) < 4 or not q.isascii():
+            slug = hashlib.sha1(q.encode()).hexdigest()[:10]
+        if "is:retweet" not in q:
+            q += " -is:retweet"
+        return [{"name": f"x-{slug}"[:30], "type": "twitter", "tier": "A", "query": q}]
 
     if base in ("bsky.app", "bsky.social"):
         return [{"name": "bluesky", "type": "bluesky", "tier": "A", "query": "hiring remote"}]
@@ -193,7 +207,8 @@ def describe(raw: str) -> dict[str, Any]:
     elif typ == "telegram":
         out.update(kind="Telegram channel", detail="@" + s["channel"])
     elif typ == "twitter":
-        out.update(kind="X (Twitter)", detail="Needs a paid X API key (x_bearer_token in config.toml).")
+        q = s.get("query") or "(hiring OR \"we're hiring\") (developer OR engineer) -is:retweet"
+        out.update(kind="X (Twitter)", detail="Searches: " + q)
     elif typ == "bluesky":
         out.update(kind="Bluesky", detail="Searches “" + s.get("query", "") + "”.")
     elif name.startswith("v2ex-"):
