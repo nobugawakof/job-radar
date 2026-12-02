@@ -329,9 +329,15 @@ LinkedIn… anything behind a login): two ways in.
 - **Forward them to the bot.** In Telegram, forward or paste the job's text
   to the Job Radar bot (from the admin's chat or a user's linked chat). The
   bot answers "Got it", and at the next check the job goes through the same
-  filters, AI check, alerts and auto-apply as any other. A bare link isn't
-  enough (the bot can't open login-walled pages), so send the text. Messages
-  from chats that aren't linked are refused.
+  filters, AI check, alerts and auto-apply as any other. Messages from chats
+  that aren't linked are refused.
+  **Links work too, when the page is public**: share a WeChat 公众号 article
+  (`mp.weixin.qq.com/s/…`) or any public job page to the bot and it opens
+  that one page right away and replies "Opened the link: <title>". Links to
+  sites that need a login (Weibo, Douyin, Xiaohongshu, Zhihu, QQ, BOSS直聘,
+  LinkedIn…) and pages that answer with a bot check (e.g. WeChat's 环境异常)
+  get "couldn't read that link (…)", so forward the text instead. Job Radar
+  never logs in to those sites or tries to pass their checks.
 - **Job-alert emails.** Subscribe to job alerts on those sites with your own
   account, then fill in **Job search → Job-alert emails** (mail server, email
   address, and an app password; for Gmail `imap.gmail.com` and an

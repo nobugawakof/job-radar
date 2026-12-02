@@ -81,6 +81,21 @@ undo it by accident.
   session is not moved (the user links their own again).
 - Applications stays on the admin page (everyone's, for oversight).
 
+## Forwarded links to public pages are read (owner's choice)
+- The owner asked whether a browser tool could read WeChat/QQ/Douyin/Weibo.
+  Answer: only public pages; feeds and groups need a login or the app, and
+  logged-in automation is declined (terms, account bans, legal risk in
+  China). Chosen instead: a forwarded message that is mostly a link
+  (<30 chars of other text) is opened once by `listing.read_link` in the bot
+  inbox handler, so the reply says right away whether it worked.
+- `read_link`: https only; `LOGIN_ONLY` domains (Weibo, Douyin, XHS, Zhihu,
+  qq.com except `mp.weixin.qq.com`, BOSS…) refused without fetching; bot-check
+  pages refused (`is_challenge`, now including 环境异常 / 完成验证后); needs
+  ≥50 chars of text. robots.txt is not consulted for this one fetch: it's a
+  page the person chose, like opening it in a browser or a link preview; the
+  crawling sources still follow robots.txt. Stored text = title, page text,
+  URL (so contacts and the link survive), then the normal forwarded source.
+
 ## Third AI provider: OpenAI-compatible (owner's choice: "both")
 - The owner's AWS Hong Kong server is refused by Claude (and Gemini isn't
   offered there). Chosen: move the server to a supported region later, and

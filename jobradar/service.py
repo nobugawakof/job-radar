@@ -180,12 +180,25 @@ class Service:
         text = (msg.get("text") or msg.get("caption") or "").strip()
         if not text:
             return None
+        reply = language.t("forward_ok", lang)
         if len(re.sub(r"https?://\S+", "", text).strip()) < 30:
-            return language.t("forward_link_only", lang)
+            # Mostly a link: open that one public page now, as the person would.
+            from .collectors.listing import LinkError, read_link
+
+            m = re.search(r"https?://\S+", text)
+            if not m:
+                return language.t("forward_link_only", lang)
+            url = m.group(0).rstrip(".,;)」』）")
+            try:
+                title, body = read_link(url, self.config.user_agent)
+            except LinkError as e:
+                return language.t("forward_link_failed", lang, why=str(e))
+            text = "\n".join(x for x in (title, body, url) if x)[:8000]
+            reply = language.t("forward_link_ok", lang, title=(title or url)[:80])
         when = iso(utcnow())
         self.state.add_bot_post(cid, int(msg.get("message_id") or 0), CHANNEL, when, text)
         log.info("a job was forwarded to the bot; it's checked at the next run")
-        return language.t("forward_ok", lang)
+        return reply
 
     def _link_chat(self, chat: dict, code: str) -> str | None:
         """"/start CODE" from the dashboard's "Link my bot chat" button."""

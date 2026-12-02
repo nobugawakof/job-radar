@@ -107,7 +107,7 @@ class _Text(HTMLParser):
 # Pages a site serves instead of content when it wants a human (CAPTCHA, JS
 # challenge). Job Radar never tries to pass them; it stops reading that site.
 _CHALLENGE = re.compile(
-    r"验证码|点击验证|安全验证|人机验证|滑动验证|请完成验证|访问验证|异常访问|"
+    r"验证码|点击验证|安全验证|人机验证|滑动验证|请完成验证|完成验证后|访问验证|异常访问|环境异常|"
     r"captcha|are you a robot|verify you are human|just a moment|checking your browser|"
     r"cf-challenge|cf_chl_|challenge-platform|access denied|unusual traffic", re.I)
 
@@ -148,6 +148,43 @@ def read_post(html: str) -> tuple[str, str]:
     title = (t.h1 or t.title).strip()
     title = re.split(r"\s+[-|_–—]\s+", title)[0].strip() if title else ""   # "Post - Site" → "Post"
     return title, t.text()
+
+
+# Sites that only show posts after a login (or in their app): a forwarded link
+# to them is refused straight away instead of fetching a login screen.
+LOGIN_ONLY = ("weibo.com", "weibo.cn", "douyin.com", "iesdouyin.com", "kuaishou.com", "xiaohongshu.com",
+              "xhslink.com", "zhihu.com", "zhipin.com", "liepin.com", "lagou.com", "zhaopin.com",
+              "linkedin.com", "lnkd.in", "maimai.cn", "facebook.com", "instagram.com", "threads.net",
+              "tiktok.com", "qq.com")
+PUBLIC_EXCEPTIONS = ("mp.weixin.qq.com",)      # WeChat 公众号 articles are public pages
+
+
+class LinkError(Exception):
+    """A forwarded link that can't be read (the message is shown to the user)."""
+
+
+def read_link(url: str, user_agent: str, http: HttpClient | None = None) -> tuple[str, str]:
+    """(title, text) of one public page a person forwarded to the bot. This is a
+    single fetch the person asked for, like opening the link themselves: it
+    never logs in and never tries to pass a bot check."""
+    u = urllib.parse.urlparse(url)
+    host = u.netloc.lower().split("@")[-1].split(":")[0]
+    if u.scheme != "https":
+        raise LinkError("only https:// links")
+    if not host.endswith(PUBLIC_EXCEPTIONS) and any(host == d or host.endswith("." + d) for d in LOGIN_ONLY):
+        raise LinkError("that site needs a login")
+    http = http or HttpClient(user_agent, request_interval_s=1.0, timeout=15.0)
+    try:
+        _, body = http.get(url, accept="text/html")
+    except CollectorError as e:
+        raise LinkError(str(e)[:120]) from e
+    html = body.decode("utf-8", "replace")
+    if is_challenge(html):
+        raise LinkError("the page answered with a bot check")
+    title, text = read_post(html)
+    if len(text) < 50:
+        raise LinkError("no readable text on the page (it may need a login or JavaScript)")
+    return title, text
 
 
 @register("listing")

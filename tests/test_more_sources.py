@@ -75,6 +75,70 @@ class ForwardTests(unittest.TestCase):
         self.assertIn("hackernews", names)                   # the built-in defaults still apply
 
 
+WECHAT_ARTICLE = """<html><head><title>远程招聘 | 某某科技</title><script>var a=1;</script></head><body>
+<div id="js_article"><h1 class="rich_media_title" id="activity-name">【远程】招聘 Go 后端工程师（可全球远程）</h1>
+<div class="rich_media_meta_list">某某科技 2026-12-01</div>
+<div class="rich_media_content" id="js_content" style="visibility: hidden;">
+<p>岗位：Go 后端工程师，全职远程。</p><p>要求：3 年以上 Go 经验，熟悉 Kubernetes。</p>
+<p>薪资：月薪 35-45K，可 USDT 结算。简历投递：TG @hr_anna</p></div></div>
+<div class="qr_code_pc">微信扫一扫关注该公众号</div></body></html>"""
+WECHAT_CHECK = """<html><head><title>微信公众平台</title></head><body><div class="weui-msg">
+<h2>环境异常</h2><p>当前环境异常，完成验证后即可继续访问。</p><a>去验证</a></div></body></html>"""
+
+
+class FakeHttp:
+    def __init__(self, page):
+        self.page, self.asked = page, []
+
+    def get(self, url, **kw):
+        self.asked.append(url)
+        return 200, self.page.encode()
+
+
+class ForwardedLinkTests(unittest.TestCase):
+    def test_a_public_wechat_article_is_read(self):
+        from jobradar.collectors.listing import read_link
+
+        title, text = read_link("https://mp.weixin.qq.com/s/AbCdEf", "JobRadar/1", FakeHttp(WECHAT_ARTICLE))
+        self.assertEqual(title, "【远程】招聘 Go 后端工程师（可全球远程）")
+        self.assertIn("月薪 35-45K", text)
+        self.assertIn("@hr_anna", text)
+        self.assertNotIn("var a=1", text)
+
+    def test_what_is_refused(self):
+        from jobradar.collectors.listing import LinkError, read_link
+
+        http = FakeHttp(WECHAT_CHECK)
+        with self.assertRaisesRegex(LinkError, "bot check"):
+            read_link("https://mp.weixin.qq.com/s/AbCdEf", "JobRadar/1", http)       # WeChat's 环境异常 page
+        for url in ("https://weibo.com/123/abc", "https://www.xiaohongshu.com/explore/1", "https://v.douyin.com/x/",
+                    "https://www.zhipin.com/job_detail/1.html", "https://user.qzone.qq.com/1"):
+            http = FakeHttp(WECHAT_ARTICLE)
+            with self.assertRaisesRegex(LinkError, "needs a login"):
+                read_link(url, "JobRadar/1", http)
+            self.assertEqual(http.asked, [], url)                                      # not even fetched
+        with self.assertRaisesRegex(LinkError, "https"):
+            read_link("http://example.com/job", "JobRadar/1", FakeHttp(WECHAT_ARTICLE))
+
+    def test_the_bot_reads_a_forwarded_link(self):
+        d = tempfile.TemporaryDirectory()
+        self.addCleanup(d.cleanup)
+        (Path(d.name) / "config.toml").write_text("", "utf-8")
+        svc = Service(Config(telegram_bot_token="123:abc", telegram_chat_id="1000", message_language="en"),
+                      config_path=str(Path(d.name) / "config.toml"))
+        msg = {"message_id": 3, "text": "https://mp.weixin.qq.com/s/AbCdEf", "chat": {"id": 1000, "type": "private"}}
+        with mock.patch("jobradar.collectors.listing.HttpClient", lambda *a, **k: FakeHttp(WECHAT_ARTICLE)):
+            reply = svc._forwarded({"id": 1000}, msg)
+        self.assertIn("Opened the link: 【远程】招聘 Go 后端工程师", reply)
+        stored = svc.state.bot_posts(CHANNEL)[0]["text"]
+        self.assertIn("月薪 35-45K", stored)
+        self.assertIn("https://mp.weixin.qq.com/s/AbCdEf", stored)
+        with mock.patch("jobradar.collectors.listing.HttpClient", lambda *a, **k: FakeHttp(WECHAT_CHECK)):
+            reply = svc._forwarded({"id": 1000}, {**msg, "message_id": 4})
+        self.assertIn("couldn't read that link (the page answered with a bot check)", reply)
+        self.assertEqual(len(svc.state.bot_posts(CHANNEL)), 1)
+
+
 # ------------------------------------------------------------- job-alert emails
 def alert_email(html=True):
     m = EmailMessage()
