@@ -543,7 +543,7 @@ input[type=password] { width: 100%; }
       <div class="card stack">
         <h3>Auto-apply</h3>
         <div class="seg" role="group" aria-label="Auto-apply mode" id="mode-seg">
-          <button type="button" data-mode="off">Off</button><button type="button" data-mode="dry_run">Dry run</button><button type="button" data-mode="auto">Auto</button>
+          <button type="button" data-mode="off">Off</button><button type="button" data-mode="dry_run">Dry run</button><button type="button" data-mode="semi">Semi-auto</button><button type="button" data-mode="auto">Auto</button>
         </div>
         <div class="note" id="mode-note"></div>
       </div>
@@ -846,8 +846,8 @@ function renderOverview() {
   $("#t-next-s").textContent = S.next_run && !S.running ? when(S.next_run) : S.configured ? "Automatic checks are off" : "Connect Telegram first";
   $("#t-sent").textContent = S.sent_total;
   const c = S.apply.counts, sentApps = c.sent || 0, dry = c.dry_run || 0;
-  $("#t-apps").textContent = S.config.apply_mode === "dry_run" ? dry : sentApps;
-  $("#t-apps-s").textContent = S.config.apply_mode === "off" ? "Auto-apply is off" : S.config.apply_mode === "dry_run" ? "previewed (dry run)" : "sent";
+  $("#t-apps").textContent = S.config.apply_mode === "dry_run" ? dry : sentApps + (c.handed_over || 0);
+  $("#t-apps-s").textContent = S.config.apply_mode === "off" ? "Auto-apply is off" : S.config.apply_mode === "dry_run" ? "previewed (dry run)" : c.handed_over ? `sent · ${c.handed_over} by hand` : "sent";
   const ar = $("#autorun"); if (ar !== document.activeElement) ar.checked = !!S.config.auto_run;
   const iv = $("#interval"); const hours = String(Math.round(S.config.run_interval_hours));
   if (![...iv.options].some((o) => o.value === hours)) iv.add(new Option(`${hours} hours`, hours));
@@ -922,7 +922,8 @@ $("#ai-test").addEventListener("click", (e) => busy(e.currentTarget, async () =>
 const MODE_NOTES = {
   off: "Auto-apply is off. Everyone still gets every matching job on Telegram.",
   dry_run: "Dry run: everything happens except contacting anyone. Each user's drafts appear in their own bot chat as “📝 DRY RUN — would apply”, so they can be checked before switching to Auto.",
-  auto: "Auto: applications are really sent, from each user's own Telegram account and in their name, and confirmed in their bot chat.",
+  semi: "Semi-auto: each application (message + tailored résumé) goes to the user's own bot chat with a button that opens the recruiter's chat; the user sends it. No Telegram login needed.",
+  auto: "Auto: applications are really sent, from each user's own Telegram account and in their name, and confirmed in their bot chat. Users who haven't linked their Telegram get semi-auto.",
 };
 function renderApply() {
   const mode = cfg("apply_mode");
@@ -932,7 +933,7 @@ function renderApply() {
   $("#mode-note").className = `note ${mode === "auto" || noAi ? "warn" : ""}`;
   $("#nav-messages").innerHTML = S.unread_messages ? '<span class="tag info">' + S.unread_messages + "</span>" : "";
   $("#nav-review").innerHTML = S.review.pending ? '<span class="tag warn">' + S.review.pending + "</span>" : "";
-  $("#nav-apply").innerHTML = mode === "auto" ? `<span class="tag ok">on</span>` : mode === "dry_run" ? `<span class="tag info">dry run</span>` : "";
+  $("#nav-apply").innerHTML = mode === "auto" ? `<span class="tag ok">on</span>` : mode === "dry_run" ? `<span class="tag info">dry run</span>` : mode === "semi" ? `<span class="tag info">semi-auto</span>` : "";
 }
 $$("#mode-seg button").forEach((b) => b.addEventListener("click", async () => {
   const m = b.dataset.mode;
@@ -940,7 +941,7 @@ $$("#mode-seg button").forEach((b) => b.addEventListener("click", async () => {
     const ok = await confirmBox("Send real applications?", "Job Radar will message hiring contacts in your name, up to your daily limit. Telegram may restrict accounts that message many strangers, so keep the limit low. Try Dry run first if you haven't.");
     if (!ok) return;
   }
-  try { await saveNow({ apply_mode: m }, true); toast(m === "off" ? "Auto-apply is off." : m === "dry_run" ? "Dry run is on." : "Auto-apply is on."); }
+  try { await saveNow({ apply_mode: m }, true); toast(m === "off" ? "Auto-apply is off." : m === "dry_run" ? "Dry run is on." : m === "semi" ? "Semi-auto is on." : "Auto-apply is on."); }
   catch (e) { toast(e.message, "bad"); }
 }));
 
@@ -1214,7 +1215,7 @@ function renderUser() {
   const pill = $("#status-pill"), text = $("#status-text");
   const mode = S.apply.mode || "off";
   pill.className = "pill " + (mode === "auto" ? "ok" : "");
-  text.textContent = mode === "auto" ? "Auto-apply on" : mode === "dry_run" ? "Auto-apply: dry run" : "Auto-apply off";
+  text.textContent = mode === "auto" ? "Auto-apply on" : mode === "dry_run" ? "Auto-apply: dry run" : mode === "semi" ? "Auto-apply: semi-auto" : "Auto-apply off";
   $("#nav-messages").textContent = S.unread_messages || "";
   $("#nav-profile").textContent = S.profile_complete ? "" : "!";
   const t = S.telegram;
@@ -1237,10 +1238,15 @@ function renderUser() {
   }));
   $("#mbot-unlink")?.addEventListener("click", (e) => busy(e.currentTarget, async () => { S = await api("POST", "/api/bot/unlink", {}); renderUser(); }));
   const c = S.apply.counts || {};
-  const ready = [[S.profile_complete, "Profile filled in (name, job title, education)", "profile"], [t.linked, "Telegram account linked", "mytg"], [b.linked, "Alerts chat linked (optional)", "mytg"]];
-  $("#mapply-status").innerHTML = `<p class="small">${mode === "off" ? "Auto-apply is switched off by the administrator." : mode === "dry_run" ? "Auto-apply is in <b>dry run</b>: drafts are made and shown to you, nothing is sent." : `Auto-apply is <b>on</b>: up to ${S.apply.daily_cap} applications a day are sent from your Telegram account.`}</p>`
+  const semi = mode === "semi" || (mode === "auto" && !t.linked);
+  const ready = semi
+    ? [[S.profile_complete, "Profile filled in (name, job title, education)"], [b.linked, "Alerts chat linked"]]
+    : [[S.profile_complete, "Profile filled in (name, job title, education)"], [t.linked, "Telegram account linked"], [b.linked, "Alerts chat linked (optional)"]];
+  $("#mapply-status").innerHTML = `<p class="small">${mode === "off" ? "Auto-apply is switched off by the administrator." : mode === "dry_run" ? "Auto-apply is in <b>dry run</b>: drafts are made and shown to you, nothing is sent."
+    : semi ? "Auto-apply is <b>semi-automatic</b>: each application (message + résumé) comes to your bot chat with a button to open the recruiter's chat; you send it."
+    : `Auto-apply is <b>on</b>: up to ${S.apply.daily_cap} applications a day are sent from your Telegram account.`}</p>`
     + `<ul class="small" style="margin:0;padding-left:1.2rem">${ready.map(([ok, label]) => `<li>${ok ? "✓" : "✗"} ${esc(label)}</li>`).join("")}</ul>`
-    + `<p class="muted small">Sent ${c.sent || 0} · previewed ${c.dry_run || 0} · skipped ${(c.skipped_fit || 0) + (c.skipped_cooldown || 0)} · waiting ${S.apply.queue || 0}</p>`;
+    + `<p class="muted small">Sent ${c.sent || 0} · to forward ${c.handed_over || 0} · previewed ${c.dry_run || 0} · skipped ${(c.skipped_fit || 0) + (c.skipped_cooldown || 0)} · waiting ${S.apply.queue || 0}</p>`;
 }
 let mtgAt = "phone";
 function mtgStage(st) {
@@ -1310,7 +1316,7 @@ $("#nu-create").addEventListener("click", (e) => busy(e.currentTarget, async () 
 }));
 
 // --------------------------------------------------------------- history
-const STATUS = { sent: ["Sent", "ok"], dry_run: ["Previewed", "info"], skipped_fit: ["Low fit", ""], skipped_cooldown: ["Already contacted", ""], failed: ["Failed", "bad"] };
+const STATUS = { sent: ["Sent", "ok"], handed_over: ["Sent to you to forward", "info"], dry_run: ["Previewed", "info"], skipped_fit: ["Low fit", ""], skipped_cooldown: ["Already contacted", ""], failed: ["Failed", "bad"] };
 async function loadApps() {
   try {
     const d = await api("GET", "/api/applications");
@@ -1319,7 +1325,7 @@ async function loadApps() {
       const to = a.contact ? `${a.channel === "email" ? "✉️" : "✈️"} ${esc(a.contact)}` : "—";
       const note = a.error || a.reason;
       const msg = (a.message ? '<details class="small"><summary>Message</summary><div class="draft">' + esc(a.message) + "</div></details>" : "")
-        + (a.resume_file ? `<div class="small">📎 <a href="/api/file?path=${encodeURIComponent(a.resume_file)}" target="_blank" rel="noopener">Résumé ${a.status === "dry_run" ? "it would send" : "sent"}</a></div>` : "");
+        + (a.resume_file ? `<div class="small">📎 <a href="/api/file?path=${encodeURIComponent(a.resume_file)}" target="_blank" rel="noopener">Résumé ${a.status === "dry_run" ? "it would send" : a.status === "handed_over" ? "to forward" : "sent"}</a></div>` : "");
       return `<tr><td class="small">${esc(when(a.at))}${d.all_users ? `<div class="muted">👤 ${esc(a.username)}</div>` : ""}</td><td><span class="tag ${cls}">${esc(label)}</span></td><td class="num">${a.score ?? "—"}</td><td class="small">${to}</td><td>${a.source_url ? `<a href="${esc(a.source_url)}" target="_blank" rel="noopener noreferrer">${esc(a.title)}</a>` : esc(a.title)}${note ? `<div class="small muted">${esc(note)}</div>` : ""}${msg}</td></tr>`;
     }).join("") : `<tr><td colspan="5" class="empty">No applications yet.</td></tr>`;
     $("#queue").innerHTML = d.queue.length ? d.queue.map((q) => `<li><a href="${esc(q.url)}" target="_blank" rel="noopener noreferrer">${esc(q.title)}</a><div class="small muted">${esc([q.telegram, q.email].filter(Boolean).join(" · "))}</div></li>`).join("") : `<li class="empty">The queue is empty.</li>`;

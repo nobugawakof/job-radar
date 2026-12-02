@@ -22,6 +22,8 @@ come from the audit the owner works through one item at a time; keep them.
   (the on-page addresses/QR card was removed at the owner's request).
 - Bot tab renamed "Scrape bot settings"; automatic checks moved there from Overview.
 - Backup & restore moved from Overview to its own Backup tab (admin only).
+- Semi-auto mode: the application (message + résumé) goes to the user's bot chat with an "Open chat"
+  button; Auto falls back to it for users without a Telegram login.
 - New sources: PTT boards (Atom), 电鸭 Eleduck, 程序员客栈 Proginn, 码市 Codemart (list page → posts).
 - Auto-apply tab removed; its mode switch is on the AI tab. Applications tab is users-only.
 - Telegram on the user side: each user's own API ID/hash on My Telegram; public channels read through the
@@ -45,7 +47,7 @@ come from the audit the owner works through one item at a time; keep them.
 ### Needs real accounts (can't be tested in the cloud sandbox)
 | # | Item |
 |---|---|
-| V1 | Telegram bot: sending jobs, "Find my chat", review buttons |
+| V1 | Telegram bot: sending jobs, "Find my chat", review buttons, **semi-auto hand-over (URL button + sendDocument PDF)** |
 | V2 | Telegram account: login (each user's own API ID/hash), applying, **conversation sync and replies**; **reading public channels through the t.me/s web preview** |
 | V3 | Gemini and Claude calls, including Chinese drafts, **résumé tailoring and résumé import**, and **the final match check (how strict it is on real posts)** |
 | V4 | SMTP email |

@@ -34,17 +34,34 @@ class EveryoneApplier:
         self.service = service
 
     def _appliers(self):
-        from .accounts import has_telegram, resume_owner, user_config
+        from dataclasses import replace
+
+        from .accounts import bot_chat, has_telegram, resume_owner, user_config
         from .apply.engine import build_applier
         from .resume.profile import is_complete
 
         svc = self.service
+        mode = (svc.config.apply_mode or "off").strip().lower()
         for u in svc.members():
             st = svc.state.for_user(u["id"])
-            if not has_telegram(svc.config, svc.base_dir, u) or not is_complete(st.get_profile()):
-                continue   # nothing to send with yet
-            yield u, build_applier(user_config(svc.config, svc.base_dir, u), st, base_dir=svc.base_dir,
-                                   notify=lambda text, u=u: svc.notify_user(u, text), owner=resume_owner(u))
+            if not is_complete(st.get_profile()):
+                continue
+            linked, chat = has_telegram(svc.config, svc.base_dir, u), bot_chat(svc.config, u)
+            # Auto sends from the user's own account; without one linked, the user
+            # gets semi-auto instead (the application comes to their bot chat).
+            user_mode = "semi" if mode == "auto" and not linked else mode
+            if user_mode == "semi" and not chat:
+                continue   # nowhere to hand the application over
+            if user_mode == "dry_run" and not (linked or chat):
+                continue
+            ucfg = user_config(svc.config, svc.base_dir, u)
+            if user_mode != mode:
+                ucfg = replace(ucfg, apply_mode=user_mode)
+            if user_mode == "semi":
+                ucfg = replace(ucfg, apply_channels=["telegram", "email"])   # the user sends either
+            yield u, build_applier(ucfg, st, base_dir=svc.base_dir,
+                                   notify=lambda text, u=u: svc.notify_user(u, text), owner=resume_owner(u),
+                                   handover=lambda text, pdf, markup, u=u: svc.hand_over(u, text, pdf, markup))
 
     def run(self, postings, now):
         from .apply.engine import ApplyReport
@@ -60,7 +77,8 @@ class EveryoneApplier:
             if first:
                 total, first = r, False
                 continue
-            for f in ("queued", "sent", "previewed", "skipped_fit", "skipped_cooldown", "failed", "expired", "waiting"):
+            for f in ("queued", "sent", "previewed", "handed_over", "skipped_fit", "skipped_cooldown", "failed",
+                      "expired", "waiting"):
                 setattr(total, f, getattr(total, f) + getattr(r, f))
             total.alerts += [f"{user.get('username')}: {a}" for a in r.alerts]
         return total
@@ -130,6 +148,20 @@ class Service:
         chat = bot_chat(self.config, user)
         if self.transport and chat:
             self.transport.send_message(chat, text)
+
+    def hand_over(self, user: dict, text: str, pdf, markup) -> None:
+        """Semi-auto: the ready application, then the résumé PDF, to the user's bot chat."""
+        from .accounts import bot_chat
+
+        chat = bot_chat(self.config, user)
+        if not (self.transport and chat):
+            return
+        if markup:
+            self.transport.send_message(chat, text, reply_markup=markup)
+        else:
+            self.transport.send_message(chat, text)
+        if pdf is not None and hasattr(self.transport, "send_document"):
+            self.transport.send_document(chat, pdf, caption=pdf.name)
 
     def _link_chat(self, chat: dict, code: str) -> str | None:
         """"/start CODE" from the dashboard's "Link my bot chat" button."""
@@ -227,8 +259,8 @@ class Service:
         mode = (self.config.apply_mode or "off").strip().lower()
         if mode == "off":
             return None
-        if mode not in ("dry_run", "auto"):
-            log.warning("unknown apply_mode %r (use off / dry_run / auto); auto-apply is off", mode)
+        if mode not in ("dry_run", "semi", "auto"):
+            log.warning("unknown apply_mode %r (use off / dry_run / semi / auto); auto-apply is off", mode)
             return None
         return EveryoneApplier(self)
 

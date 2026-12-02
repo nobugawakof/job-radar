@@ -77,7 +77,8 @@ Your browser opens the dashboard. Set it up in three steps:
    (and choose how often: every 1–24 hours).
 
 Optional: the **AI** tab (paste a free Gemini key, then click **Test**), which
-also holds the **Auto-apply** switch (Off / Dry run / Auto; it needs AI).
+also holds the **Auto-apply** switch (Off / Dry run / Semi-auto / Auto; it
+needs AI).
 **Activity** shows what happened and why; each user sees their own
 applications on their **Applications** tab.
 
@@ -614,6 +615,27 @@ With `zh` the AI writes in Chinese even for English postings, keeping technical
 terms (Go, Kubernetes…) as they are. Without AI, `apply_template_zh` /
 `apply_email_subject_zh` are used for Chinese and `apply_template` /
 `apply_email_subject` for English. Both are editable in the dashboard.
+
+### Semi-auto: no Telegram login needed
+
+With **Semi-auto** (`apply_mode = "semi"`), Job Radar does everything except
+the sending: it checks the fit (90+), makes the tailored résumé and writes the
+message, then puts them in the user's own **bot chat**:
+
+1. a message with the job, the recipient and the ready text (tap it to copy),
+   and an **Open chat with @recruiter** button;
+2. the résumé PDF, to forward.
+
+The user taps the button, pastes the text, and forwards the PDF. For a job
+that only gives an email address, the message shows the address and subject
+instead. Users need a complete Profile and a linked **alerts chat** (My
+Telegram → Link my bot chat), but no Telegram login and no API ID/hash. Each
+job is handed over once, the same recruiter isn't handed over again within the
+cooldown, and the daily cap counts these too. The Applications tab lists them
+as "Sent to you to forward".
+
+In **Auto**, users who haven't linked their Telegram account get semi-auto
+instead, so nobody is left out while they can't get an API ID.
 
 ### Dry run first, then go live
 

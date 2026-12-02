@@ -34,6 +34,15 @@ def ui(setting: str | None) -> str:
 
 PHRASES = {
     "dry_run": {"zh": "📝 <b>演练</b> — 将会投递（{fit}）", "en": "📝 <b>DRY RUN</b> — would apply ({fit})"},
+    "handover": {"zh": "📨 <b>请手动投递</b>（{fit}）", "en": "📨 <b>Ready for you to send</b> ({fit})"},
+    "handover_tg": {"zh": "① 点下方按钮，打开与 {contact} 的对话\n② 复制下面的消息并发送\n③ 再把随后发来的简历 PDF 转发给对方",
+                    "en": "① Tap the button below to open a chat with {contact}\n② Copy the message below and send it\n"
+                          "③ Then forward the résumé PDF that follows"},
+    "handover_email": {"zh": "发邮件到 {contact}，主题：{subject}\n正文复制下面的消息，附上随后发来的简历 PDF。",
+                       "en": "Email {contact}, subject: {subject}\nUse the message below as the text and attach "
+                             "the résumé PDF that follows."},
+    "open_chat": {"zh": "打开与 {contact} 的对话", "en": "Open chat with {contact}"},
+    "handover_file": {"zh": "📎 {title} 的简历", "en": "📎 Résumé for {title}"},
     "applied": {"zh": "✅ <b>已投递</b>，通过 {channel} {contact}（{fit}）",
                 "en": "✅ <b>Applied</b> via {channel} {contact} ({fit})"},
     "to": {"zh": "发送给：{channel} {contact}", "en": "To: {channel} {contact}"},

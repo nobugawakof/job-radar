@@ -69,7 +69,7 @@ _FIELDS = {f.name: f for f in dataclasses.fields(Config)}
 _CHOICES = {
     "resume_source": ("generated", "uploaded"),
     "resume_page_size": ("letter", "a4", "auto"),
-    "apply_mode": ("off", "dry_run", "auto"),
+    "apply_mode": ("off", "dry_run", "semi", "auto"),
     "ai_provider": ("gemini", "claude"),
     "unknown_location": ("review", "send", "drop"),
     "message_language": ("zh", "en", "auto"),

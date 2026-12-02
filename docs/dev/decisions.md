@@ -81,6 +81,23 @@ undo it by accident.
   session is not moved (the user links their own again).
 - Applications stays on the admin page (everyone's, for oversight).
 
+## Semi-auto mode (owner's request)
+- my.telegram.org kept refusing to create apps ("Too many attempts"), so users
+  may never get an API ID. `apply_mode = "semi"`: the Applier runs as usual
+  (fit ≥ 90, tailored résumé, draft) but `_deliver` calls `_hand_over` instead
+  of a sender: an HTML message (job, numbered steps, the draft in `<code>`
+  for tap-to-copy, an inline "Open chat with @x" URL button to t.me/x) and the
+  PDF via `TelegramTransport.send_document` (stdlib multipart), through
+  `Service.hand_over` to the user's bot chat. Status `handed_over` (counts
+  toward the daily cap, `_DONE`), contact cooldown marked.
+- `EveryoneApplier`: mode per user. Auto + no Telegram login → semi; semi
+  needs a bot chat (else skipped); dry run needs a login or a bot chat. Semi
+  users get `apply_channels = ["telegram", "email"]`, since the user can send
+  either (email: address + subject in the text, no button: Telegram buttons
+  can't be mailto).
+- Phrases in `apply/language.py` (zh/en): handover, handover_tg,
+  handover_email, open_chat, handover_file.
+
 ## Chinese-community sources: PTT, 电鸭, 程序员客栈, 码市 (owner's choice)
 - The owner asked which Chinese platforms can be read. Only public,
   login-free, server-rendered pages qualify; WeChat, Xiaohongshu, Douyin,

@@ -22,8 +22,10 @@ feeds, HN, Reddit, Bluesky, V2EX and other sites, then filters them by keyword,
 remote, region and salary. It drops duplicates and reposts and sends each new
 match to the owner's Telegram bot chat. Optional extras:
 - **AI:** Gemini or Claude, for extraction and fit scoring.
-- **Auto-apply:** sends an application and a résumé PDF from the owner's own
-  Telegram account or by email.
+- **Auto-apply:** sends an application and a résumé PDF from the user's own
+  Telegram account; **semi-auto** (`apply_mode = "semi"`, and Auto for users
+  without a login) hands the ready message + PDF to the user's bot chat with an
+  "Open chat" button instead.
 - **Generated résumés:** the owner fills in a Profile (name, job title, education
   required); a PDF résumé is made per application, tailored to the job by AI.
   The PDF writer is in-house (stdlib), embedding a subset TrueType font for Chinese.
