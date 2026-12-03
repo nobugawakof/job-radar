@@ -158,6 +158,16 @@ class ServerTests(unittest.TestCase):
         self.assertEqual(cf.read_raw(self.cfg)["gemini_api_key"], "AIzaSECRETSECRETSECRET9876")
 
     # ----------------------------------------------------------------- api
+    def test_head_requests(self):
+        import http.client
+
+        c = http.client.HTTPConnection("127.0.0.1", self.server.server_address[1], timeout=10)
+        c.request("HEAD", "/")
+        r = c.getresponse()
+        self.assertEqual((r.status, r.read()), (200, b""))
+        self.assertIn("text/html", r.getheader("Content-Type"))
+        c.close()
+
     def test_save_and_validation_errors(self):
         status, st = self.j("POST", "/api/config", {"changes": {"keywords": ["python", "后端"]}})
         self.assertEqual((status, st["config"]["keywords"], st["config"]["remote_only"]), (200, ["python", "后端"], True))

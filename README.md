@@ -274,7 +274,8 @@ Another port (if 80 is in use): `sudo ./install.sh 8080`. Later updates
 keep the port you chose. `install.sh` puts the program in `/opt/job-radar` (data in
 `/opt/job-radar/jobradar-data`), installs the Chinese résumé font, and runs it
 as a systemd service on port 80 that starts at boot (log:
-`journalctl -u jobradar -f`). Running it again with a newer download updates
+`journalctl -u jobradar -f`; check it answers with
+`curl -sI http://localhost:<port>/`). Running it again with a newer download updates
 the program and keeps your data. Moving from Windows: stop the service
 (`sudo systemctl stop jobradar`), copy your `jobradar-data` folder over
 `/opt/job-radar/jobradar-data`, then `sudo systemctl start jobradar`. Without
