@@ -259,6 +259,29 @@ python3 -m jobradar.cli restore jobradar-backup-20261126-0930.zip
 
 Job Radar is plain Python, so it runs on Ubuntu as it does on Windows.
 
+**Easiest: the ready-built program.** In the repository's **Actions** tab,
+open the latest *build-exe* run and download **jobradar-linux** (built on
+Ubuntu 22.04; runs on 22.04 and newer, x86-64). Then on the server:
+
+```bash
+unzip jobradar-linux.zip                    # gives jobradar-linux-x86_64.tar.gz
+tar -xzf jobradar-linux-x86_64.tar.gz
+cd jobradar
+sudo ./install.sh
+```
+
+`install.sh` puts the program in `/opt/job-radar` (data in
+`/opt/job-radar/jobradar-data`), installs the Chinese résumé font, and runs it
+as a systemd service on port 80 that starts at boot (log:
+`journalctl -u jobradar -f`). Running it again with a newer download updates
+the program and keeps your data. Moving from Windows: stop the service
+(`sudo systemctl stop jobradar`), copy your `jobradar-data` folder over
+`/opt/job-radar/jobradar-data`, then `sudo systemctl start jobradar`. Without
+the installer, `./jobradar` also runs by hand (on port 8080 unless started as
+root), with its data folder beside it.
+
+**From the source code** instead:
+
 **1. Python 3.11 or newer.** Ubuntu 24.04 has 3.12. Ubuntu 22.04 ships 3.10,
 so install 3.11 there and use `python3.11` instead of `python3` below.
 
@@ -285,8 +308,9 @@ python3 -m venv .venv
 Moving from Windows? Copy the whole `jobradar-data` folder to
 `/opt/job-radar/jobradar-data` (or use **Backup → Download / Restore**).
 
-**3. Port 80.** Linux lets only root use ports below 1024. Either allow
-this Python to use them once:
+**3. Port 80.** Linux lets only root use ports below 1024. The systemd
+service in step 5 gets port 80 by itself (`AmbientCapabilities`). To use
+port 80 when you start it by hand, allow this Python once:
 
 ```bash
 sudo setcap 'cap_net_bind_service=+ep' "$(readlink -f /opt/job-radar/.venv/bin/python)"
@@ -321,6 +345,7 @@ Wants=network-online.target
 User=YOUR_USER
 WorkingDirectory=/opt/job-radar
 ExecStart=/opt/job-radar/.venv/bin/python -m jobradar.cli --config /opt/job-radar/jobradar-data/config.toml web --no-browser
+AmbientCapabilities=CAP_NET_BIND_SERVICE
 Restart=on-failure
 RestartSec=10
 
@@ -339,6 +364,10 @@ journalctl -u jobradar -f        # the log (what the Windows window shows)
 After updating the code (`git pull`), run `sudo systemctl restart jobradar`.
 If you used `setcap`, run it again whenever the system's Python is
 upgraded.
+
+The Windows `.exe` and the Linux program are built by the same workflow
+(`.github/workflows/build-exe.yml`); the Linux job also runs all tests and
+checks that the built program starts and serves the dashboard.
 
 ## Quick start — command line
 

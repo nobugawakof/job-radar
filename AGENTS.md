@@ -105,6 +105,7 @@ python3 -m jobradar.cli --config /tmp/x/jobradar-data/config.toml web --no-brows
 python3 -m jobradar.cli run                    # one check
 python3 -m pyflakes jobradar tests             # lint (pip install pyflakes)
 python3 build.py                               # standalone executable (needs pyinstaller)
+# CI (.github/workflows/build-exe.yml) builds jobradar-windows and jobradar-linux on every push
 ```
 
 The tests make no network calls. Each fake replaces a real outside service:

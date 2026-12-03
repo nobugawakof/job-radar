@@ -1,0 +1,19 @@
+[Unit]
+Description=Job Radar
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+# install.sh sets this to the user who ran it.
+User=root
+WorkingDirectory=/opt/job-radar
+# The data folder is /opt/job-radar/jobradar-data, beside the program.
+ExecStart=/opt/job-radar/jobradar web --no-browser
+# Port 80 without running as root. (setcap on the program doesn't work for a
+# single-file build: PyInstaller then refuses to start.)
+AmbientCapabilities=CAP_NET_BIND_SERVICE
+Restart=on-failure
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target

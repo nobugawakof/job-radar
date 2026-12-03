@@ -331,6 +331,14 @@ def _newest(a: dict[str, Any] | None, b: dict[str, Any] | None) -> dict[str, Any
     return a if (a.get("at") or "") >= (b.get("at") or "") else b
 
 
+def _has_screen() -> bool:
+    """Is there a desktop to open a browser on? A Linux server has none (and
+    there Python would start a text browser inside the console instead)."""
+    if sys.platform.startswith("win") or sys.platform == "darwin":
+        return True
+    return bool(os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY"))
+
+
 def _has_telethon() -> bool:
     import importlib.util
 
@@ -1400,7 +1408,8 @@ def main(config_path: str, *, host: str | None = None, port: int | None = None,
         log.info("no config file yet at %s — it will be created when you save settings", path)
     ctrl.start()
     if open_browser:
-        threading.Timer(0.6, lambda: webbrowser.open(url + "#signup")).start()   # the sign-up page
+        if _has_screen():
+            threading.Timer(0.6, lambda: webbrowser.open(url + "#signup")).start()   # the sign-up page
     try:
         server.serve_forever(poll_interval=0.5)
     except KeyboardInterrupt:

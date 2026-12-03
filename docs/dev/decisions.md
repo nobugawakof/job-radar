@@ -81,6 +81,22 @@ undo it by accident.
   session is not moved (the user links their own again).
 - Applications stays on the admin page (everyone's, for oversight).
 
+## Linux build in CI (owner's request)
+- `build-exe.yml` has a `linux-binary` job on ubuntu-22.04 (the oldest
+  supported glibc, so the binary runs on 22.04+): tests (with fonts-wqy-zenhei),
+  PyInstaller with Telethon, a smoke test (start, curl the dashboard), then
+  `jobradar-linux-x86_64.tar.gz` (a tarball, because artifact zips drop the
+  executable bit) with the binary, example config, README, `install.sh` and
+  `jobradar.service` from `packaging/linux/`.
+- Port 80: `setcap` on the PyInstaller one-file binary makes it refuse to
+  start ("Security validation failure: could not access /proc entry…": file
+  capabilities make the process non-dumpable). The service uses systemd
+  `AmbientCapabilities=CAP_NET_BIND_SERVICE` instead (tested with capsh as
+  `nobody`). setcap is still fine for a source install's Python.
+- Frozen on Linux: no browser is opened without DISPLAY/WAYLAND_DISPLAY
+  (`_has_screen`; Python would start a text browser in the console), and the
+  "Press Enter to close" pause only happens on a terminal (not under systemd).
+
 ## A job must say how to apply (owner's rule)
 - Posts with no contact wasted Review and AI calls. `contacts.has_way_to_apply`
   (email, messenger ID, any non-bot @handle that isn't the source channel,

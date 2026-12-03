@@ -1,8 +1,9 @@
 name: build-exe
 
-# Builds the Windows executable and uploads it as a downloadable artifact.
+# Builds the Windows executable and the Linux (Ubuntu) executable and uploads
+# them as downloadable artifacts: jobradar-windows and jobradar-linux.
 # Runs on every push to the branch and can be started by hand from the Actions
-# tab (workflow_dispatch). Also attaches the .exe to any tagged release.
+# tab (workflow_dispatch).
 
 on:
   push:
@@ -11,6 +12,8 @@ on:
       - "jobradar/**"
       - "jobradar.spec"
       - "build.py"
+      - "packaging/**"
+      - "tests/**"
       - ".github/workflows/build-exe.yml"
   workflow_dispatch: {}
   release:
@@ -49,4 +52,57 @@ jobs:
         with:
           name: jobradar-windows
           path: package/
+          if-no-files-found: error
+
+  linux-binary:
+    # The oldest supported Ubuntu, so the program also runs on newer ones
+    # (an executable built on a newer system needs its newer C library).
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Chinese font for the résumé tests
+        run: sudo apt-get install -y fonts-wqy-zenhei
+
+      - name: Run the tests
+        run: python -m unittest discover -s tests
+
+      - name: Install PyInstaller (+ Telethon for Telegram logins)
+        run: python -m pip install --upgrade pip pyinstaller telethon
+
+      - name: Build the jobradar executable
+        run: python -m PyInstaller --clean --noconfirm jobradar.spec
+
+      - name: Check that it starts and the dashboard answers
+        run: |
+          mkdir -p smoke/jobradar-data
+          touch smoke/jobradar-data/config.toml
+          ./dist/jobradar --config smoke/jobradar-data/config.toml web --no-browser --port 8799 > smoke/log 2>&1 &
+          for i in $(seq 1 30); do
+            if curl -sf http://127.0.0.1:8799/ > /dev/null; then echo "dashboard answers"; ok=1; break; fi
+            sleep 1
+          done
+          cat smoke/log
+          kill %1 || true
+          test "${ok:-0}" = 1
+
+      - name: Package with the installer and an example config
+        run: |
+          mkdir -p package/jobradar/jobradar-data
+          cp dist/jobradar package/jobradar/
+          cp config.example.toml package/jobradar/jobradar-data/config.toml
+          cp README.md packaging/linux/install.sh packaging/linux/jobradar.service package/jobradar/
+          chmod +x package/jobradar/jobradar package/jobradar/install.sh
+          # a .tar.gz keeps the "executable" permission, which artifact zips lose
+          tar -czf jobradar-linux-x86_64.tar.gz -C package jobradar
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: jobradar-linux
+          path: jobradar-linux-x86_64.tar.gz
           if-no-files-found: error

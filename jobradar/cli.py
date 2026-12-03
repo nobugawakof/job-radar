@@ -450,9 +450,9 @@ def main(argv: list[str] | None = None) -> int:
         return args.func(args)
     except Exception as e:  # noqa: BLE001 - keep the console window open on error
         logging.getLogger("jobradar").error("%s", e)
-        if _frozen():
+        if _frozen() and sys.stdin is not None and sys.stdin.isatty():
             print(f"\nError: {e}")
-            input("Press Enter to close...")
+            input("Press Enter to close...")   # keep a double-clicked window open; not under systemd
         return 1
 
 
