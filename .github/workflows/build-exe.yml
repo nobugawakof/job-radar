@@ -3,7 +3,9 @@ name: build-exe
 # Builds the Windows executable and the Linux (Ubuntu) executable and uploads
 # them as downloadable artifacts: jobradar-windows and jobradar-linux.
 # Runs on every push to the branch and can be started by hand from the Actions
-# tab (workflow_dispatch).
+# tab (workflow_dispatch). After a successful build of the main branch (or a
+# run started by hand), both are published as the GitHub release "latest",
+# which `sudo jobradar-update` on a Linux server downloads.
 
 on:
   push:
@@ -95,8 +97,9 @@ jobs:
           mkdir -p package/jobradar/jobradar-data
           cp dist/jobradar package/jobradar/
           cp config.example.toml package/jobradar/jobradar-data/config.toml
-          cp README.md packaging/linux/install.sh packaging/linux/jobradar.service package/jobradar/
-          chmod +x package/jobradar/jobradar package/jobradar/install.sh
+          cp README.md packaging/linux/install.sh packaging/linux/jobradar.service packaging/linux/jobradar-update package/jobradar/
+          chmod +x package/jobradar/jobradar package/jobradar/install.sh package/jobradar/jobradar-update
+          echo "${GITHUB_SHA::7} $(date -u +%Y-%m-%d)" > package/jobradar/BUILD
           # a .tar.gz keeps the "executable" permission, which artifact zips lose
           tar -czf jobradar-linux-x86_64.tar.gz -C package jobradar
 
@@ -106,3 +109,30 @@ jobs:
           name: jobradar-linux
           path: jobradar-linux-x86_64.tar.gz
           if-no-files-found: error
+
+  release:
+    # Publishes both builds as the "latest" release after a successful build of
+    # the main branch, or of any branch when the workflow is started by hand.
+    needs: [windows-exe, linux-binary]
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event_name == 'push' && github.ref_name == github.event.repository.default_branch)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+
+      - name: Publish as the "latest" release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          (cd artifacts/jobradar-windows && zip -qr ../../jobradar-windows.zip .)
+          cp artifacts/jobradar-linux/jobradar-linux-x86_64.tar.gz .
+          gh release delete latest --yes --cleanup-tag || true
+          gh release create latest jobradar-linux-x86_64.tar.gz jobradar-windows.zip \
+            --target "$GITHUB_SHA" --title "Latest build" --latest \
+            --notes "Built from ${GITHUB_SHA::7} (${GITHUB_REF_NAME}). Ubuntu: sudo jobradar-update, or download jobradar-linux-x86_64.tar.gz and run sudo ./install.sh. Windows: unzip jobradar-windows.zip and run jobradar.exe."

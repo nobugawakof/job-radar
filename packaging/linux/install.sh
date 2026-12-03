@@ -9,7 +9,7 @@
 # Puts the program in /opt/job-radar (data in /opt/job-radar/jobradar-data),
 # gives it port 80 (through the service), installs the Chinese font, and starts it
 # at every boot as a systemd service. Running it again updates the program
-# and keeps your settings and data.
+# and keeps your settings and data. Later updates: sudo jobradar-update
 set -euo pipefail
 
 DEST=/opt/job-radar
@@ -45,6 +45,9 @@ if [ ! -e "$DEST/jobradar-data/config.toml" ]; then
   cp "$HERE/jobradar-data/config.toml" "$DEST/jobradar-data/config.toml"
 fi
 chown -R "$RUN_AS": "$DEST"
+[ -e "$HERE/BUILD" ] && cp "$HERE/BUILD" "$DEST/.build"
+# the one-command updater
+[ -e "$HERE/jobradar-update" ] && install -m 755 "$HERE/jobradar-update" /usr/local/bin/jobradar-update
 
 sed -e "s/^User=.*/User=$RUN_AS/" -e "s|web --no-browser.*|web --no-browser --port $PORT|" \
   "$HERE/jobradar.service" > "$UNIT"
@@ -55,6 +58,7 @@ echo
 echo "Job Radar is running as a service (user: $RUN_AS)."
 if [ "$PORT" = 80 ]; then ADDR="http://<this server's address>"; else ADDR="http://<this server's address>:$PORT"; fi
 echo "  Dashboard:  $ADDR/admin   (set the administrator password first)"
-echo "  Log:        journalctl -u jobradar -f"
+echo "  Log:        sudo journalctl -u jobradar -f"
+echo "  Update:     sudo jobradar-update"
 echo "  Firewall:   sudo ufw allow $PORT/tcp   (and the cloud security group, if any)"
 echo "  If port $PORT is taken, Job Radar uses 8080-8089 instead: see the log."

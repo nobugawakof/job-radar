@@ -23,6 +23,7 @@ come from the audit the owner works through one item at a time; keep them.
 - Bot tab renamed "Scrape bot settings"; automatic checks moved there from Overview.
 - Backup & restore moved from Overview to its own Backup tab (admin only).
 - Linux executable built in CI (jobradar-linux) with install.sh + systemd service; README for Ubuntu.
+- `sudo jobradar-update`: one-command update from the GitHub release "latest" (published from main).
 - X (Twitter): Bearer token field, search and account links as sources, only new posts read.
 - Third AI provider: OpenAI-compatible (DeepSeek by default, Qwen etc. by address).
 - Ways in for login-walled platforms: forward a job to the bot; job-alert emails (IMAP, read-only);

@@ -93,6 +93,15 @@ undo it by accident.
   capabilities make the process non-dumpable). The service uses systemd
   `AmbientCapabilities=CAP_NET_BIND_SERVICE` instead (tested with capsh as
   `nobody`). setcap is still fine for a source install's Python.
+- One-command update: the workflow's `release` job (after both builds, on
+  pushes to the default branch or a manual run) replaces the GitHub release
+  `latest` (tag deleted and recreated at the commit) with
+  `jobradar-linux-x86_64.tar.gz` and `jobradar-windows.zip`. The package has
+  a `BUILD` stamp (short sha + date); install.sh copies it to
+  `/opt/job-radar/.build` and installs `/usr/local/bin/jobradar-update`, which
+  downloads the release (the repo is public: no token), compares stamps and
+  runs the new install.sh (port kept). `JOBRADAR_UPDATE_URL` overrides the
+  download address (tests).
 - `install.sh [PORT]`: the port goes into the unit's ExecStart (`--port`);
   without an argument an update reuses the port of the existing unit, else 80
   (the owner's port 80 was taken on their Ubuntu server).
