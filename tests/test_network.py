@@ -1,5 +1,5 @@
-"""Opening the dashboard from other devices: the setting, the addresses shown,
-and the QR code encoder (decoded with a real QR reader during development)."""
+"""Opening the dashboard from other devices: every network on port 80, the
+fallback port, the addresses printed at launch and the Windows Firewall rule."""
 
 import json
 import tempfile
@@ -9,32 +9,8 @@ from pathlib import Path
 from threading import Thread
 from unittest import mock
 
-from jobradar.config import Config
 from jobradar.web import app as web
-from jobradar.web import netinfo, qr
-
-
-class QrTests(unittest.TestCase):
-    def test_sizes_and_fixed_patterns(self):
-        m = qr.encode("hi")
-        self.assertEqual(len(m), 21)                                   # version 1
-        for x, y in ((0, 0), (20, 0), (0, 20)):                         # finder corners
-            self.assertTrue(m[y][x])
-        self.assertEqual([m[6][x] for x in range(8, 13)], [True, False, True, False, True])   # timing
-        link = "http://192.168.1.20:8765/?t=" + "A" * 43
-        self.assertEqual(len(qr.encode(link)), 37)                      # version 5 at level M
-        self.assertEqual(len(qr.encode("x" * 150, "L")), 45)            # version 7: version info + 3 alignments
-        with self.assertRaises(qr.QrError):
-            qr.encode("x" * 400)
-
-    def test_alignment_positions_match_the_standard(self):
-        self.assertEqual(qr._alignment_positions(7), [6, 22, 38])
-        self.assertEqual(qr._alignment_positions(10), [6, 28, 50])
-
-    def test_svg(self):
-        s = qr.svg("hello")
-        self.assertTrue(s.startswith("<svg") and s.endswith("</svg>"))
-        self.assertNotIn("<script", s)
+from jobradar.web import netinfo
 
 
 class NetinfoTests(unittest.TestCase):
@@ -63,36 +39,82 @@ class DashboardNetworkTests(unittest.TestCase):
         r = urllib.request.Request(f"http://127.0.0.1:{server.server_address[1]}/api/state",
                                    headers={"Cookie": f"{web.COOKIE}={server.token}"})
         with urllib.request.urlopen(r, timeout=10) as resp:
-            return json.loads(resp.read())["network"]
+            return json.loads(resp.read())
 
-    def test_local_only_by_default(self):
+    def test_open_to_other_computers_by_default(self):
         server = self.serve("")
+        self.assertFalse(server.local_only)
+        self.assertEqual(server.server_address[0], "0.0.0.0")
+        self.assertEqual(web.DEFAULT_PORT, 80)
+        self.assertNotIn("network", self.state(server))     # no addresses or QR codes on the page any more
+
+    def test_busy_port_falls_back_to_8080(self):
+        import socket
+
+        busy = socket.socket()
+        busy.bind(("0.0.0.0", 0))
+        busy.listen(1)
+        self.addCleanup(busy.close)
+        taken = busy.getsockname()[1]
+        d = tempfile.TemporaryDirectory()
+        self.addCleanup(d.cleanup)
+        cfg = Path(d.name) / "config.toml"
+        cfg.write_text("", "utf-8")
+        server = web.make_server(cfg, port=taken)
+        Thread(target=server.serve_forever, kwargs={"poll_interval": 0.05}, daemon=True).start()
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        self.assertIn(server.server_address[1], range(8080, 8090))
+        net = server.ctrl.network
+        self.assertNotEqual(net["port"], net["wanted_port"])      # the console says port 80 was taken
+
+    def test_old_settings_are_ignored(self):
+        server = self.serve("web_allow_network = false\nweb_port = 8765\n")   # from older versions
+        self.assertFalse(server.local_only)
+
+    def test_command_line_host_keeps_it_local(self):
+        server = self.serve("", host="127.0.0.1")
         self.assertTrue(server.local_only)
-        n = self.state(server)
-        self.assertEqual((n["allow"], n["listening"], n["restart_needed"], n["addresses"]), (False, False, False, []))
+        self.assertEqual((server.ctrl.network["forced"], server.ctrl.network["listening_all"]), (True, False))
 
-    def test_switch_on_listens_and_shows_links(self):
-        with mock.patch.object(netinfo, "addresses", return_value=[{"ip": "192.168.1.20", "kind": "network"}]):
-            server = self.serve("web_allow_network = true\n")
-            self.assertFalse(server.local_only)
-            self.assertEqual(server.server_address[0], "0.0.0.0")
-            n = self.state(server)
-        self.assertTrue(n["listening"] and not n["restart_needed"])
-        a = n["addresses"][0]
-        self.assertEqual(a["url"], f"http://192.168.1.20:{server.server_address[1]}/")   # no secret: people log in
-        self.assertTrue(a["qr"].startswith("<svg"))
 
-    def test_changing_the_switch_needs_a_restart(self):
-        server = self.serve("")
-        with mock.patch.object(web.Controller, "config", property(lambda self: Config(web_allow_network=True))):
-            self.assertTrue(self.state(server)["restart_needed"])
+class FirewallTests(unittest.TestCase):
+    def run_fw(self, show_rc, show_out, add_rc):
+        from jobradar.web import firewall
 
-    def test_command_line_host_wins(self):
-        server = self.serve("web_allow_network = true\n", host="127.0.0.1")
-        self.assertTrue(server.local_only)
-        n = self.state(server)
-        self.assertTrue(n["forced"])
-        self.assertFalse(n["restart_needed"])
+        calls = []
+
+        def fake(*args):
+            calls.append(args)
+            rc, out = ((show_rc, show_out) if args[0] == "show" else (add_rc, "") if args[0] == "add" else (0, ""))
+            return mock.Mock(returncode=rc, stdout=out)
+
+        with mock.patch.object(firewall.sys, "platform", "win32"), mock.patch.object(firewall, "_netsh", fake):
+            return firewall.ensure_open(80), calls
+
+    def test_adds_the_rule(self):
+        r, calls = self.run_fw(1, "No rules match", 0)
+        self.assertEqual(r["status"], "open")
+        self.assertIn("localport=80", calls[-1])
+
+    def test_rule_already_there(self):
+        r, calls = self.run_fw(0, "Rule Name: Job Radar dashboard\nLocalPort: 80\nAction: Allow", 0)
+        self.assertEqual((r["status"], len(calls)), ("open", 1))
+
+    def test_old_port_rule_is_replaced(self):
+        r, calls = self.run_fw(0, "Rule Name: Job Radar dashboard\nLocalPort: 8765\nAction: Allow", 0)
+        self.assertEqual([c[0] for c in calls], ["show", "delete", "add"])
+
+    def test_without_admin_rights(self):
+        r, _ = self.run_fw(1, "", 1)
+        self.assertEqual(r["status"], "manual")
+        self.assertIn("-LocalPort 80", r["command"])
+
+    def test_not_windows(self):
+        from jobradar.web import firewall
+
+        with mock.patch.object(firewall.sys, "platform", "linux"):
+            self.assertEqual(firewall.ensure_open(80)["status"], "skipped")
 
 
 if __name__ == "__main__":

@@ -8,7 +8,7 @@
     jobradar telegram-login # log your own Telegram account in (for auto-apply)
     jobradar test-apply     # draft an application for a sample posting
     jobradar resume         # make your résumé PDF from your profile
-    jobradar admin-password # set the administrator (kof311) password
+    jobradar admin-password # set the administrator (admin) password
     jobradar applications   # list recent auto-apply results
 """
 
@@ -391,9 +391,9 @@ def build_parser() -> argparse.ArgumentParser:
     sub = p.add_subparsers(dest="command", required=True)
     web = sub.add_parser("web", help="open the dashboard in your browser (recommended)")
     web.add_argument("--host", default=None,
-                     help="interface to listen on, e.g. 0.0.0.0 for other devices (default: this computer "
-                          "only, unless \"Allow other devices\" is on in the dashboard)")
-    web.add_argument("--port", type=int, default=8765)
+                     help="interface to listen on (default: every network, so other computers can open it; "
+                          "127.0.0.1 = this computer only)")
+    web.add_argument("--port", type=int, default=None, help=argparse.SUPPRESS)   # tests / emergencies only
     web.add_argument("--no-browser", action="store_true", help="don't open a browser window")
     web.set_defaults(func=cmd_web)
     sub.add_parser("run", help="one collection cycle + Telegram digest").set_defaults(func=cmd_run)
@@ -411,7 +411,7 @@ def build_parser() -> argparse.ArgumentParser:
     sub.add_parser("test-telegram", help="send a test message").set_defaults(func=cmd_test_telegram)
     sub.add_parser("telegram-login", help="log your own Telegram account in (auto-apply)"
                    ).set_defaults(func=cmd_telegram_login)
-    sub.add_parser("admin-password", help="set the administrator (kof311) password").set_defaults(
+    sub.add_parser("admin-password", help="set the administrator (admin) password").set_defaults(
         func=cmd_admin_password)
     rs = sub.add_parser("resume", help="make your résumé PDF from your profile")
     rs.add_argument("--posting", help="a text file with a job post to tailor it to")
@@ -450,9 +450,9 @@ def main(argv: list[str] | None = None) -> int:
         return args.func(args)
     except Exception as e:  # noqa: BLE001 - keep the console window open on error
         logging.getLogger("jobradar").error("%s", e)
-        if _frozen():
+        if _frozen() and sys.stdin is not None and sys.stdin.isatty():
             print(f"\nError: {e}")
-            input("Press Enter to close...")
+            input("Press Enter to close...")   # keep a double-clicked window open; not under systemd
         return 1
 
 

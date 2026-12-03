@@ -50,14 +50,16 @@ from .senders import ChannelUnavailable, ContactError, EmailSender, Sender, Tele
 
 log = logging.getLogger("jobradar.apply")
 
-MODES = ("off", "dry_run", "auto")
+MODES = ("off", "dry_run", "semi", "auto")
 CHANNELS = ("telegram", "email")
-_DONE = ("sent", "dry_run")      # statuses that count toward the daily cap
+_DONE = ("sent", "dry_run", "handed_over")      # statuses that count toward the daily cap
 MAX_DRAFT_ATTEMPTS = 3
 _CHANNEL_LABEL = {"telegram": "Telegram", "email": "Email"}
 
 Drafter = Callable[[dict[str, Any]], "ApplicationDraft | None"]
 Notifier = Callable[[str], None]
+# Semi-auto: (HTML text, résumé PDF or None, inline keyboard or None) to the user's bot chat.
+HandOver = Callable[[str, "Path | None", "dict[str, Any] | None"], None]
 
 
 @dataclass
@@ -66,6 +68,7 @@ class ApplyReport:
     queued: int = 0
     sent: int = 0
     previewed: int = 0
+    handed_over: int = 0
     skipped_fit: int = 0
     skipped_cooldown: int = 0
     failed: int = 0
@@ -108,6 +111,7 @@ class Applier:
         resume_pdf: Path | None = None,
         resume_builder: Any = None,
         ai_available: bool = False,
+        handover: HandOver | None = None,
         sleep: Callable[[float], None] = time.sleep,
         rand: Callable[[float, float], float] = random.uniform,
     ):
@@ -118,6 +122,7 @@ class Applier:
         self.notify = notify
         self.resume_pdf = resume_pdf
         self.resume_builder = resume_builder   # makes a tailored PDF per application (resume.builder)
+        self.handover = handover               # semi-auto: hands the application to the user
         self.ai_available = ai_available
         self.sleep = sleep
         self.rand = rand
@@ -188,8 +193,9 @@ class Applier:
     # ------------------------------------------------------------ process
     def process(self, now: datetime, report: ApplyReport) -> None:
         cfg = self.config
-        if self.mode == "dry_run":
-            # A dry run contacts nobody, so it works before Telegram/SMTP are set up.
+        if self.mode in ("dry_run", "semi"):
+            # Dry run and semi-auto contact nobody themselves, so they work before
+            # Telegram/SMTP are set up.
             active: dict[str, Any] = {ch: self.senders.get(ch) for ch in self._channels()}
         else:
             active = {ch: s for ch, s in self.senders.items()
@@ -291,6 +297,14 @@ class Applier:
                              resume_file=resume_file)
                 self._mark_contact(ch, contact, now)
                 report.previewed += 1
+                return "done"
+            if self.mode == "semi":
+                self._hand_over(entry, draft, ch, contact, subject, text, attachment)
+                self._finish(key, entry, now, status="handed_over", channel=ch, contact=contact,
+                             score=draft.fit_score, reason=draft.fit_reason, message=text,
+                             resume_file=resume_file)
+                self._mark_contact(ch, contact, now)   # the user sends it; don't hand the same person over again
+                report.handed_over += 1
                 return "done"
             try:
                 sent = active[ch].send(contact, message=text, subject=subject, attachment=attachment)
@@ -429,6 +443,33 @@ class Applier:
         lines += self._resume_notes(attachment, full=True)
         return "\n".join(lines)
 
+    def _hand_over(self, entry: dict[str, Any], draft: ApplicationDraft, channel: str, contact: str,
+                   subject: str, text: str, attachment: Path | None) -> None:
+        """Semi-auto: the ready application to the user's own bot chat."""
+        lang = self._lang()
+        lines = [language.t("handover", lang, fit=self._fit(draft)),
+                 f"<b>{_esc(entry.get('title') or '(untitled)')}</b>"]
+        if entry.get("source_url"):
+            lines.append(f"🔗 {_esc(entry['source_url'])}")
+        lines.append("")
+        markup = None
+        if channel == "telegram":
+            handle = contact.lstrip("@")
+            lines.append(language.t("handover_tg", lang, contact=_esc(contact)))
+            markup = {"inline_keyboard": [[{"text": language.t("open_chat", lang, contact=contact),
+                                            "url": f"https://t.me/{handle}"}]]}
+        else:
+            lines.append(language.t("handover_email", lang, contact=_esc(contact), subject=_esc(subject)))
+        lines += ["", f"<code>{_esc(text[:3000])}</code>"]
+        msg = "\n".join(lines)
+        if self.handover is None:
+            self._notify(msg)
+            return
+        try:
+            self.handover(msg, attachment, markup)
+        except Exception:  # noqa: BLE001 - recorded already; a failed notice must not stop the rest
+            log.exception("semi-auto: couldn't send the application to the user's bot chat")
+
     def _resume_notes(self, attachment: Path | None, *, full: bool) -> list[str]:
         """Skill match, what's missing, and a page warning for the résumé just made."""
         info = getattr(self.resume_builder, "last", None)
@@ -468,9 +509,9 @@ def _resolve(base: Path, p: str | None) -> Path | None:
 
 
 def ai_key(config: Config) -> str | None:
-    if (config.ai_provider or "claude").lower() == "gemini":
-        return config.gemini_api_key
-    return config.anthropic_api_key
+    from .. import ai
+
+    return ai.key_for(config)
 
 
 def build_senders(config: Config, base: Path) -> dict[str, Sender]:
@@ -488,7 +529,8 @@ def build_senders(config: Config, base: Path) -> dict[str, Sender]:
 
 
 def build_applier(config: Config, state: State, *, base_dir: Path,
-                  notify: Notifier | None = None, owner: str = "") -> Applier:
+                  notify: Notifier | None = None, owner: str = "",
+                  handover: HandOver | None = None) -> Applier:
     """``state`` may be one user's view (State.for_user); ``owner`` is that
     user's résumé sub-folder (see jobradar.accounts)."""
     from .. import ai
@@ -519,7 +561,7 @@ def build_applier(config: Config, state: State, *, base_dir: Path,
             d = ai.draft_application(
                 entry.get("description") or "", resume_text=resume_text, resume_pdf=pdf_bytes,
                 applicant_name=(builder.profile["name"] if builder else config.applicant_name),
-                provider=config.ai_provider,
+                provider=config.ai_provider, base_url=config.ai_base_url,
                 api_key=key or "", model=config.ai_model, max_chars=config.ai_max_chars,
                 language=config.message_language)
             if d is not None:
@@ -531,4 +573,5 @@ def build_applier(config: Config, state: State, *, base_dir: Path,
         return template_draft(config, entry, name=builder.profile["name"] if builder else None)
 
     return Applier(config, state, senders=build_senders(config, base_dir), drafter=drafter,
-                   notify=notify, resume_pdf=resume_pdf, resume_builder=builder, ai_available=ai_on)
+                   notify=notify, resume_pdf=resume_pdf, resume_builder=builder, ai_available=ai_on,
+                   handover=handover)

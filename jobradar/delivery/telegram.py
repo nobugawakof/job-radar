@@ -83,6 +83,30 @@ class TelegramTransport:
             return payload.get("result", {})
         raise TelegramRateLimited("Telegram sendMessage 429: retries exhausted")
 
+    def send_document(self, chat_id: str, path: Any, caption: str = "") -> dict[str, Any]:
+        """Send a file (the résumé PDF) to a chat, as multipart/form-data."""
+        import secrets
+        from pathlib import Path as _Path
+
+        p = _Path(path)
+        boundary = "jobradar" + secrets.token_hex(12)
+        name = p.name.replace('"', "").replace("\r", "").replace("\n", "")
+        parts = [f'--{boundary}\r\nContent-Disposition: form-data; name="{k}"\r\n\r\n{v}\r\n'.encode()
+                 for k, v in (("chat_id", str(chat_id)), ("caption", caption[:1024]), ("parse_mode", "HTML"))]
+        parts.append(f'--{boundary}\r\nContent-Disposition: form-data; name="document"; filename="{name}"\r\n'
+                     f"Content-Type: application/pdf\r\n\r\n".encode() + p.read_bytes() + b"\r\n")
+        parts.append(f"--{boundary}--\r\n".encode())
+        req = urllib.request.Request(f"{self.base}/sendDocument", data=b"".join(parts), method="POST",
+                                     headers={"Content-Type": f"multipart/form-data; boundary={boundary}"})
+        try:
+            with urllib.request.urlopen(req, timeout=max(self.timeout, 60)) as resp:
+                payload = json.loads(resp.read())
+        except urllib.error.HTTPError as e:
+            raise RuntimeError(f"Telegram sendDocument {e.code}: {e.read().decode('utf-8', 'replace')[:300]}") from e
+        if not payload.get("ok"):
+            raise RuntimeError(f"Telegram sendDocument failed: {payload.get('description')}")
+        return payload.get("result", {})
+
     def send_message(self, chat_id: str, text: str, reply_markup: dict[str, Any] | None = None) -> dict[str, Any]:
         text = text[: self.MAX_TEXT]
         extra = {"reply_markup": json.dumps(reply_markup)} if reply_markup else {}

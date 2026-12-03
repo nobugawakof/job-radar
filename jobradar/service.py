@@ -25,8 +25,8 @@ class AlreadyRunning(RuntimeError):
 
 
 class EveryoneApplier:
-    """Auto-apply for every account: the administrator as before, then each
-    active user who has linked a Telegram account and completed a profile,
+    """Auto-apply for every active user who has linked a Telegram account and
+    completed a profile (the administrator only manages, it doesn't apply),
     with their own résumé, cooldowns, daily cap and notices. Built fresh at
     every run, so new users join without a restart."""
 
@@ -34,34 +34,51 @@ class EveryoneApplier:
         self.service = service
 
     def _appliers(self):
-        from .accounts import has_telegram, resume_owner, user_config
+        from dataclasses import replace
+
+        from .accounts import bot_chat, has_telegram, resume_owner, user_config
         from .apply.engine import build_applier
         from .resume.profile import is_complete
 
         svc = self.service
-        admin = svc.state.user_get(1) or {"id": 1, "role": "admin"}
-        yield admin, build_applier(svc.config, svc.state, base_dir=svc.base_dir, notify=svc.notify_owner)
+        mode = (svc.config.apply_mode or "off").strip().lower()
         for u in svc.members():
             st = svc.state.for_user(u["id"])
-            if not has_telegram(svc.config, svc.base_dir, u) or not is_complete(st.get_profile()):
-                continue   # nothing to send with yet
-            yield u, build_applier(user_config(svc.config, svc.base_dir, u), st, base_dir=svc.base_dir,
-                                   notify=lambda text, u=u: svc.notify_user(u, text), owner=resume_owner(u))
+            if not is_complete(st.get_profile()):
+                continue
+            linked, chat = has_telegram(svc.config, svc.base_dir, u), bot_chat(svc.config, u)
+            # Auto sends from the user's own account; without one linked, the user
+            # gets semi-auto instead (the application comes to their bot chat).
+            user_mode = "semi" if mode == "auto" and not linked else mode
+            if user_mode == "semi" and not chat:
+                continue   # nowhere to hand the application over
+            if user_mode == "dry_run" and not (linked or chat):
+                continue
+            ucfg = user_config(svc.config, svc.base_dir, u)
+            if user_mode != mode:
+                ucfg = replace(ucfg, apply_mode=user_mode)
+            if user_mode == "semi":
+                ucfg = replace(ucfg, apply_channels=["telegram", "email"])   # the user sends either
+            yield u, build_applier(ucfg, st, base_dir=svc.base_dir,
+                                   notify=lambda text, u=u: svc.notify_user(u, text), owner=resume_owner(u),
+                                   handover=lambda text, pdf, markup, u=u: svc.hand_over(u, text, pdf, markup))
 
     def run(self, postings, now):
         from .apply.engine import ApplyReport
 
-        total: ApplyReport | None = None
+        total: ApplyReport = ApplyReport(mode=(self.service.config.apply_mode or "off"))
+        first = True
         for user, applier in self._appliers():
             try:
                 r = applier.run(postings, now)
             except Exception as e:  # noqa: BLE001 - one account's trouble never stops the others
                 log.exception("auto-apply failed for one account")
                 r = ApplyReport(mode=applier.mode, alerts=[f"auto-apply failed for {user.get('username')}: {e}"])
-            if total is None:
-                total = r
+            if first:
+                total, first = r, False
                 continue
-            for f in ("queued", "sent", "previewed", "skipped_fit", "skipped_cooldown", "failed", "expired", "waiting"):
+            for f in ("queued", "sent", "previewed", "handed_over", "skipped_fit", "skipped_cooldown", "failed",
+                      "expired", "waiting"):
                 setattr(total, f, getattr(total, f) + getattr(r, f))
             total.alerts += [f"{user.get('username')}: {a}" for a in r.alerts]
         return total
@@ -113,6 +130,7 @@ class Service:
         if self.inbox is not None:
             self.inbox.on_button("rv:", self._review_button)
             self.inbox.on_start(self._link_chat)
+            self.inbox.on_private(self._forwarded)
 
     # ------------------------------------------------------------ accounts
     def members(self) -> list[dict]:
@@ -131,6 +149,56 @@ class Service:
         chat = bot_chat(self.config, user)
         if self.transport and chat:
             self.transport.send_message(chat, text)
+
+    def hand_over(self, user: dict, text: str, pdf, markup) -> None:
+        """Semi-auto: the ready application, then the résumé PDF, to the user's bot chat."""
+        from .accounts import bot_chat
+
+        chat = bot_chat(self.config, user)
+        if not (self.transport and chat):
+            return
+        if markup:
+            self.transport.send_message(chat, text, reply_markup=markup)
+        else:
+            self.transport.send_message(chat, text)
+        if pdf is not None and hasattr(self.transport, "send_document"):
+            self.transport.send_document(chat, pdf, caption=pdf.name)
+
+    def _forwarded(self, chat: dict, msg: dict) -> str | None:
+        """A job forwarded to the bot by the owner or a linked user."""
+        import re
+
+        from .apply import language
+        from .collectors.forwarded import CHANNEL
+        from .state import iso, utcnow
+
+        lang = language.ui(self.config.message_language)
+        cid = str(chat.get("id"))
+        known = {str(self.config.telegram_chat_id or "")} | set(self.user_chats())
+        if cid not in known:
+            return language.t("forward_unknown", lang)
+        text = (msg.get("text") or msg.get("caption") or "").strip()
+        if not text:
+            return None
+        reply = language.t("forward_ok", lang)
+        if len(re.sub(r"https?://\S+", "", text).strip()) < 30:
+            # Mostly a link: open that one public page now, as the person would.
+            from .collectors.listing import LinkError, read_link
+
+            m = re.search(r"https?://\S+", text)
+            if not m:
+                return language.t("forward_link_only", lang)
+            url = m.group(0).rstrip(".,;)」』）")
+            try:
+                title, body = read_link(url, self.config.user_agent)
+            except LinkError as e:
+                return language.t("forward_link_failed", lang, why=str(e))
+            text = "\n".join(x for x in (title, body, url) if x)[:8000]
+            reply = language.t("forward_link_ok", lang, title=(title or url)[:80])
+        when = iso(utcnow())
+        self.state.add_bot_post(cid, int(msg.get("message_id") or 0), CHANNEL, when, text)
+        log.info("a job was forwarded to the bot; it's checked at the next run")
+        return reply
 
     def _link_chat(self, chat: dict, code: str) -> str | None:
         """"/start CODE" from the dashboard's "Link my bot chat" button."""
@@ -154,7 +222,7 @@ class Service:
         from .accounts import has_telegram, user_config
         from .apply.conversations import sync_telegram
 
-        people = [user] if user else [self.state.user_get(1)] + self.members()
+        people = [user] if user else self.members()      # the administrator has no conversations of its own
         total = {"synced": 0, "new_replies": 0}
         for u in people:
             if u is None:
@@ -228,8 +296,8 @@ class Service:
         mode = (self.config.apply_mode or "off").strip().lower()
         if mode == "off":
             return None
-        if mode not in ("dry_run", "auto"):
-            log.warning("unknown apply_mode %r (use off / dry_run / auto); auto-apply is off", mode)
+        if mode not in ("dry_run", "semi", "auto"):
+            log.warning("unknown apply_mode %r (use off / dry_run / semi / auto); auto-apply is off", mode)
             return None
         return EveryoneApplier(self)
 

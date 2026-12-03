@@ -23,6 +23,7 @@ import http.server
 import json
 import logging
 import os
+import sys
 import secrets
 import threading
 import time
@@ -52,22 +53,6 @@ COOKIE = "jobradar_session"
 INDEX = Path(__file__).with_name("index.html")
 MAX_JSON = 1_000_000
 MAX_RESUME = 10_000_000
-
-KNOWN_SITES = {
-    "en": [
-        {"url": "news.ycombinator.com", "label": "Hacker News", "note": "monthly “Who is hiring?” thread"},
-        {"url": "weworkremotely.com", "label": "We Work Remotely", "note": "remote programming jobs"},
-        {"url": "reddit.com/r/forhire", "label": "r/forhire", "note": "Reddit"},
-        {"url": "reddit.com/r/remotejs", "label": "r/remotejs", "note": "remote JavaScript"},
-        {"url": "reddit.com/r/remotepython", "label": "r/remotepython", "note": "remote Python"},
-        {"url": "reddit.com/r/RemoteJobs", "label": "r/RemoteJobs", "note": "general remote"},
-        {"url": "bsky.app", "label": "Bluesky", "note": "search “hiring remote”"},
-    ],
-    "cn": [
-        {"url": "v2ex.com", "label": "V2EX", "note": "酷工作 + 远程"},
-        {"url": "ruby-china.org", "label": "Ruby China", "note": "topics feed"},
-    ],
-}
 
 
 def _placeholder(v: Any) -> bool:
@@ -229,7 +214,7 @@ class Controller:
         with self._svc_lock:
             svc = self.service
         if not self.configured():
-            log.warning("Set up the Telegram bot first (Telegram tab) — nothing to send jobs to.")
+            log.warning("Set up the Telegram bot first (Scrape bot settings tab) — nothing to send jobs to.")
             return
         self.running, self.run_started = True, iso(utcnow())
         log.info("checking for new jobs (%s)…", trigger)
@@ -257,7 +242,7 @@ def build_user_state(ctrl: Controller, user: dict[str, Any]) -> dict[str, Any]:
     return {
         "version": __version__, "me": _public_user(me), "running": ctrl.running,
         "profile_complete": is_complete(mine.get_profile()),
-        "telegram": {"api_ready": bool(c.telegram_api_id and c.telegram_api_hash), "telethon": _has_telethon(),
+        "telegram": {"api_ready": acc.app_credentials(c, ctrl.base_dir, me) is not None, "telethon": _has_telethon(),
                      "linked": acc.has_telegram(c, ctrl.base_dir, me), "login_stage": ctrl.login_for(me["id"]).stage},
         "bot": {"ready": ctrl.service.inbox is not None, "linked": bool(me.get("bot_chat_id")),
                 "waiting_code": me.get("link_code") or ""},
@@ -267,26 +252,10 @@ def build_user_state(ctrl: Controller, user: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-_QR_CACHE: dict[str, str] = {}
+def _describe_link(url: str) -> dict[str, Any]:
+    from ..sites import describe
 
-
-def _network(ctrl: Controller) -> dict[str, Any]:
-    """Whether other devices can open the dashboard, and the links (with QR
-    codes) to do it. Only ever sent to a logged-in browser."""
-    net = getattr(ctrl, "network", None) or {}
-    allow = bool(ctrl.config.web_allow_network)
-    out: dict[str, Any] = {"allow": allow, "listening": bool(net.get("listening_all")),
-                           "forced": bool(net.get("forced")), "addresses": []}
-    out["restart_needed"] = not out["forced"] and allow != out["listening"]
-    if out["listening"]:
-        from . import netinfo, qr
-
-        for a in netinfo.addresses():
-            url = f"http://{a['ip']}:{net['port']}/"
-            if url not in _QR_CACHE:
-                _QR_CACHE[url] = qr.svg(url, scale=4)
-            out["addresses"].append({**a, "url": url, "qr": _QR_CACHE[url]})
-    return out
+    return describe(url)
 
 
 def _profile_complete(st: Any) -> bool:
@@ -321,17 +290,8 @@ def build_state(ctrl: Controller) -> dict[str, Any]:
         sources.append({"name": sdef["name"], "type": sdef["type"], "tier": sdef.get("tier", "A"),
                         "url": sdef.get("url", ""), "disabled": bool(info.get("disabled")),
                         "failures": info.get("failures", 0), "last_success": info.get("last_success")})
-    counts = st.application_counts()  # sent / dry_run / skipped_fit / skipped_cooldown / failed
+    counts = st.application_counts_all()  # every user's: sent / dry_run / skipped_fit / skipped_cooldown / failed
     has_sites = bool(c.en or c.cn or raw.get("sources"))
-    checklist = [
-        {"id": "telegram", "label": "Connect your Telegram bot", "done": ctrl.configured(), "tab": "telegram"},
-        {"id": "search", "label": "Choose sites and keywords", "tab": "search",
-         "done": has_sites and "keywords" in raw},
-        {"id": "autorun", "label": "Switch on automatic checks", "done": bool(c.auto_run), "tab": "overview"},
-    ]
-    if (c.apply_mode or "off") != "off" and (c.resume_source or "generated") == "generated":
-        checklist.append({"id": "profile", "label": "Fill in your profile (your résumé is made from it)",
-                          "done": _profile_complete(st), "tab": "profile"})
     return {
         "version": __version__,
         "config_file": str(ctrl.config_path),
@@ -342,12 +302,10 @@ def build_state(ctrl: Controller) -> dict[str, Any]:
         "last_summary": _newest(ctrl.last_summary, st.last_run_summary()),
         "history": st.recent_runs(10),
         "unread_messages": st.unread_total(),
-        "network": _network(ctrl),
         "review": {"pending": st.review_counts().get("pending", 0), "mode": c.unknown_location,
                    "regions_set": bool(c.regions)},
-        "checklist": checklist,
         "config": values, "secrets": secrets_info,
-        "known_sites": KNOWN_SITES,
+        "search_list": [_describe_link(u) for u in list(c.en) + list(c.cn)],
         "sources": sources, "using_default_sources": not has_sites,
         "recent": st.recent_jobs(50), "sent_total": st.sent_count(),
         "apply": {
@@ -371,6 +329,14 @@ def _newest(a: dict[str, Any] | None, b: dict[str, Any] | None) -> dict[str, Any
     if not a or not b:
         return a or b
     return a if (a.get("at") or "") >= (b.get("at") or "") else b
+
+
+def _has_screen() -> bool:
+    """Is there a desktop to open a browser on? A Linux server has none (and
+    there Python would start a text browser inside the console instead)."""
+    if sys.platform.startswith("win") or sys.platform == "darwin":
+        return True
+    return bool(os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY"))
 
 
 def _has_telethon() -> bool:
@@ -445,7 +411,7 @@ ROLES: dict[tuple[str, str], str] = {
     ("GET", "/api/applications"): USER, ("GET", "/api/messages"): USER, ("POST", "/api/messages/open"): USER,
     ("POST", "/api/messages/sync"): USER, ("POST", "/api/messages/send"): USER,
     ("POST", "/api/tg/start"): USER, ("POST", "/api/tg/code"): USER, ("POST", "/api/tg/password"): USER,
-    ("POST", "/api/tg/check"): USER, ("POST", "/api/tg/logout"): USER,
+    ("POST", "/api/tg/check"): USER, ("POST", "/api/tg/logout"): USER, ("POST", "/api/tg/app"): USER,
     ("POST", "/api/bot/link"): USER, ("POST", "/api/bot/unlink"): USER,
     ("GET", "/api/file"): USER,
 }
@@ -501,6 +467,8 @@ class Api:
             ("POST", "/api/users/status"): self.users_status,
             ("POST", "/api/users/delete"): self.users_delete,
             ("POST", "/api/users/password"): self.users_password,
+            ("POST", "/api/users/adopt"): self.users_adopt,
+            ("POST", "/api/sources/describe"): self.sources_describe,
             ("POST", "/api/bot/link"): self.bot_link,
             ("POST", "/api/bot/unlink"): self.bot_unlink,
             ("GET", "/api/applications"): self.applications,
@@ -531,6 +499,7 @@ class Api:
             ("POST", "/api/tg/password"): self.tg_password,
             ("POST", "/api/tg/check"): self.tg_check,
             ("POST", "/api/tg/logout"): self.tg_logout,
+            ("POST", "/api/tg/app"): self.tg_app,
             ("POST", "/api/sources/enable"): self.source_enable,
         }
 
@@ -619,10 +588,16 @@ class Api:
         return {"applications": apps, "queue": queue, "all_users": self.admin}
 
     def run(self, _: Any) -> dict[str, Any]:
-        _require(self.ctrl.configured(), "Connect your Telegram bot first (Telegram tab).")
+        _require(self.ctrl.configured(), "Connect your Telegram bot first (Scrape bot settings tab).")
         _require(self.ctrl.request_run(), "A check is already running.", 409)
         time.sleep(0.2)
         return build_state(self.ctrl)
+
+    def sources_describe(self, body: dict[str, Any]) -> dict[str, Any]:
+        """What each pasted link will be read as, before it's saved."""
+        links = body.get("links")
+        _require(isinstance(links, list) and len(links) <= 200, "links must be a list")
+        return {"links": [_describe_link(str(u)[:500]) for u in links if str(u).strip()]}
 
     def source_enable(self, body: dict[str, Any]) -> dict[str, Any]:
         _require(not self.ctrl.running, "Wait for the current check to finish.", 409)
@@ -658,7 +633,7 @@ class Api:
         from ..apply.engine import ai_key
 
         c = self.ctrl.config
-        ok, msg = ai.check(provider=c.ai_provider, api_key=ai_key(c) or "", model=c.ai_model)
+        ok, msg = ai.check(provider=c.ai_provider, api_key=ai_key(c) or "", model=c.ai_model, base_url=c.ai_base_url)
         _require(ok, msg)
         return {"message": msg}
 
@@ -735,6 +710,7 @@ class Api:
 
         provider, key = self._ai()
         got = ai.import_profile(resume_text=text, resume_pdf=pdf, provider=provider, api_key=key,
+                                base_url=self.ctrl.config.ai_base_url,
                                 model=self.ctrl.config.ai_model)
         _require(got, "The AI couldn't read that résumé. Try again, or fill in the fields yourself.", 502)
         return {"profile": prof.normalize(got)}
@@ -818,13 +794,24 @@ class Api:
 
     # --------------------------------------------------- telegram account
     def _account(self) -> dict[str, str]:
-        c = self.ctrl.config
-        _require(c.telegram_api_id and c.telegram_api_hash,
-                 "Save your API ID and API hash from my.telegram.org first." if self.admin else
-                 "The administrator hasn't set up Telegram access yet. Ask them to add the Telegram API ID and hash.")
-        path = acc.session_path(c, self.ctrl.base_dir, self.user or {"id": 1})
+        c, user = self.ctrl.config, self.user or {"id": 1}
+        creds = acc.app_credentials(c, self.ctrl.base_dir, user)
+        _require(creds, "Enter your API ID and API hash from my.telegram.org first.")
+        path = acc.session_path(c, self.ctrl.base_dir, user)
         path.parent.mkdir(parents=True, exist_ok=True)
-        return {"api_id": str(c.telegram_api_id), "api_hash": str(c.telegram_api_hash), "session_path": str(path)}
+        return {"api_id": creds[0], "api_hash": creds[1], "session_path": str(path)}
+
+    def tg_app(self, body: dict[str, Any]) -> dict[str, Any]:
+        """A user's own Telegram API ID/hash (from my.telegram.org)."""
+        _require(not self.admin, "Only users link Telegram accounts.")
+        api_id = str(body.get("api_id") or "").strip()
+        api_hash = str(body.get("api_hash") or "").strip().lower()
+        _require(api_id.isdigit() and len(api_id) <= 12, "The API ID is a number, e.g. 1234567.")
+        _require(len(api_hash) == 32 and all(ch in "0123456789abcdef" for ch in api_hash),
+                 "The API hash is 32 letters and digits, e.g. 0123456789abcdef0123456789abcdef.")
+        acc.save_app_credentials(self.ctrl.base_dir, self.user, api_id, api_hash)
+        log.info("a user saved their Telegram API ID/hash")
+        return self._state()
 
     def _login(self, fn: Callable[[], dict[str, Any]]) -> dict[str, Any]:
         try:
@@ -876,8 +863,13 @@ class Api:
         return self._state()
 
     # ------------------------------------------------------------ accounts
+    def _admin_unclaimed(self) -> bool:
+        admin = self.ctrl.service.state.user_get(1)
+        return bool(admin) and not admin.get("password_hash")
+
     def auth_me(self, _: Any) -> dict[str, Any]:
-        return {"user": _public_user(self.user), "signup": True, "version": __version__}
+        return {"user": _public_user(self.user), "signup": True, "version": __version__,
+                "admin_unclaimed": self._admin_unclaimed(), "admin_name": auth.ADMIN_USERNAME}
 
     def _session(self, user: dict[str, Any]) -> dict[str, Any]:
         token = auth.new_token()
@@ -892,7 +884,16 @@ class Api:
         keys = (f"ip:{self.client_ip}", f"name:{name.lower()}")
         wait = max(self.ctrl.throttle.wait(k) for k in keys)
         _require(not wait, f"Too many attempts. Try again in {int(wait) + 1} seconds.", 429)
+        area = str(body.get("area") or "user")
         u = self.ctrl.service.state.user_by_name(name) if name else None
+        # Two separate entrances: the administrator only on /admin, everyone else only on /.
+        if area == "admin" and not (u and acc.is_admin(u)):
+            raise ApiError(f"Only the administrator ({auth.ADMIN_USERNAME}) logs in here. Everyone else uses the "
+                           "main page.", 403)
+        if area != "admin" and u and acc.is_admin(u):
+            raise ApiError("This is the administrator account: log in on the administrator page (/admin).", 403)
+        if u and acc.is_admin(u) and not u.get("password_hash"):
+            return self._claim_admin(u, password, str(body.get("confirm") or ""))
         if not u or not auth.verify_password(password, u.get("password_hash") or ""):
             for k in keys:
                 self.ctrl.throttle.failed(k)
@@ -902,6 +903,27 @@ class Api:
             self.ctrl.throttle.clear(k)
         log.info("a user logged in")
         return self._session(u)
+
+    def _claim_admin(self, u: dict[str, Any], password: str, confirm: str) -> dict[str, Any]:
+        """The administrator has no password yet: the first login as admin
+        chooses it (typed twice), from any computer. Afterwards it's a normal
+        login; on the server, `jobradar admin-password` resets it."""
+        try:
+            auth.check_password(password)
+        except auth.AuthError as e:
+            raise ApiError(str(e)) from e
+        if password != confirm:
+            return {"claim": True, "error": "First login as the administrator: type the new password twice."} \
+                if not confirm else self._raise("The two passwords don't match.")
+        st = self.ctrl.service.state
+        st.user_update(u["id"], password_hash=auth.hash_password(password))
+        st.sessions_delete_for(u["id"])
+        log.warning("the administrator password was set by the first admin login (from %s)", self.client_ip)
+        return {**self._session(st.user_get(u["id"])), "claimed": True}
+
+    @staticmethod
+    def _raise(message: str) -> dict[str, Any]:
+        raise ApiError(message)
 
     def auth_signup(self, body: dict[str, Any]) -> dict[str, Any]:
         key = f"ip:{self.client_ip}"
@@ -982,7 +1004,39 @@ class Api:
                         "bot_linked": bool(acc.bot_chat(c, u)),
                         "profile_complete": is_complete(st.for_user(u["id"]).get_profile()),
                         "is_admin": acc.is_admin(u)})
-        return {"users": out}
+        return {"users": out, "admin_personal": st.personal_summary(1)}
+
+    def users_adopt(self, body: dict[str, Any]) -> dict[str, Any]:
+        """Move the administrator's own job-hunting data (profile, applications,
+        conversations: from before accounts) to a new general user account."""
+        import shutil
+
+        try:
+            name = auth.check_username(str(body.get("username") or ""))
+            password = auth.check_password(str(body.get("password") or ""))
+        except auth.AuthError as e:
+            raise ApiError(str(e)) from e
+        st = self.ctrl.service.state
+        _require(st.personal_summary(1)["any"], "The administrator account has no profile, applications or messages to move.")
+        try:
+            uid = st.user_create(name, auth.hash_password(password))
+        except ValueError as e:
+            raise ApiError(str(e), 409) from e
+        st.move_personal_data(1, uid)
+        # their résumé files go to the new account's folder, so its links keep working
+        base, mine = self.ctrl.base_dir, st.for_user(uid)
+        for a in mine.list_applications(100000):
+            rel = a.get("resume_file") or ""
+            if not rel.startswith("resumes/") or rel.startswith(f"resumes/u{uid}/"):
+                continue
+            src = base / rel
+            dst = base / "resumes" / f"u{uid}" / rel[len("resumes/"):]
+            if src.exists():
+                dst.parent.mkdir(parents=True, exist_ok=True)
+                shutil.move(str(src), str(dst))
+            mine.set_resume_file(a["fingerprint"], dst.relative_to(base).as_posix())
+        log.info("the administrator's own data was moved to a new user account")
+        return self.users_list(None)
 
     def _target(self, body: dict[str, Any]) -> dict[str, Any]:
         try:
@@ -1037,11 +1091,12 @@ class Api:
         c = self.ctrl.config
         path = acc.session_path(c, self.ctrl.base_dir, u)
         if acc.session_file(path).exists():
+            creds = acc.app_credentials(c, self.ctrl.base_dir, u) or ("", "")
             try:      # end the Telegram login too, not just forget it
-                TelegramLogin.logout(api_id=str(c.telegram_api_id or ""), api_hash=str(c.telegram_api_hash or ""),
-                                     session_path=str(path))
+                TelegramLogin.logout(api_id=creds[0], api_hash=creds[1], session_path=str(path))
             except LoginError:
                 acc.session_file(path).unlink(missing_ok=True)
+        acc.app_file(self.ctrl.base_dir, u).unlink(missing_ok=True)
         shutil.rmtree(self.ctrl.base_dir / "resumes" / acc.resume_owner(u), ignore_errors=True)
         self.ctrl.service.state.user_delete(u["id"])
         self.ctrl.logins.pop(int(u["id"]), None)
@@ -1154,8 +1209,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
         if not self._host_ok():
             return self._error(403, "Open the dashboard at http://127.0.0.1 (the link Job Radar printed).")
         url = urllib.parse.urlparse(self.path)
-        if method == "GET" and url.path == "/":
-            return self._index(url)
+        if method == "GET" and url.path in ("/", "/admin", "/admin/"):
+            return self._index(url)        # one page; it shows the user or the administrator side by its path
         if method == "GET" and url.path == "/favicon.svg":
             return self._send(200, _FAVICON, "image/svg+xml")
         if not url.path.startswith("/api/"):
@@ -1236,16 +1291,9 @@ class Handler(http.server.BaseHTTPRequestHandler):
         q = urllib.parse.parse_qs(url.query)
         given = (q.get("t") or [""])[0]
         if given:
-            # The printed link logs the administrator in, but only on this
-            # computer; anywhere else it's ignored and you log in normally.
-            headers = {"Location": "/"}
-            if self._local() and secrets.compare_digest(given, self.server.token):
-                token = auth.new_token()
-                st = self.server.ctrl.service.state
-                st.session_create(1, auth.token_hash(token), utcnow() + timedelta(seconds=SESSION_SECONDS))
-                headers["Set-Cookie"] = (f"{COOKIE}={token}; Path=/; HttpOnly; SameSite=Strict; "
-                                         f"Max-Age={SESSION_SECONDS}")
-            return self._send(303, b"", "text/plain", headers)    # keeps the secret out of the address bar
+            # Old printed links (…/?t=secret) no longer log anyone in: everyone,
+            # the administrator included, logs in with a name and password.
+            return self._send(303, b"", "text/plain", {"Location": "/"})
         csp = ("default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; "
                "img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'; "
                "frame-ancestors 'none'")
@@ -1284,30 +1332,42 @@ def _load_token(base_dir: Path) -> str:
     return tok
 
 
-def make_server(config_path: Path, *, host: str | None = None, port: int = 8765,
+DEFAULT_PORT = 80
+
+
+def make_server(config_path: Path, *, host: str | None = None, port: int | None = None,
                 logs: LogBuffer | None = None) -> DashboardServer:
-    """``host`` None follows the "Allow other devices" setting; a host given on
-    the command line wins over it."""
+    """Listens on every network on port 80, so other computers (and the
+    internet, where the server's firewall allows) can open it. ``host`` /
+    ``port`` are for tests and emergencies. If port 80 is taken (IIS holds it
+    unless its site is moved), 8080-8089 are tried and the dashboard says so."""
     ctrl = Controller(config_path, logs)
     token = _load_token(ctrl.base_dir)
     forced = host is not None
     if host is None:
-        host = "0.0.0.0" if ctrl.config.web_allow_network else "127.0.0.1"
+        host = "0.0.0.0"
     local = host in ("127.0.0.1", "localhost", "::1")
+    if port is None:
+        port = DEFAULT_PORT
+    wanted = port
     last_err: OSError | None = None
-    for p in ([port] + list(range(port + 1, port + 11)) if port else [0]):
+    tries = [0] if not port else [port] + [p for p in range(8080, 8090) if p != port]
+    for p in tries:
         try:
             server = DashboardServer((host, p), ctrl, token, local_only=local)
         except OSError as e:  # port in use: try the next one
             last_err = e
             continue
-        ctrl.network = {"listening_all": not local, "forced": forced,
+        ctrl.network = {"listening_all": not local, "forced": forced, "wanted_port": wanted,
                         "port": server.server_address[1], "token": token}
+        if wanted and server.server_address[1] != wanted:
+            log.warning("port %s is in use by another program (or needs more rights); the dashboard uses %s "
+                        "instead", wanted, server.server_address[1])
         return server
     raise OSError(f"no free port near {port}: {last_err}")
 
 
-def main(config_path: str, *, host: str | None = None, port: int = 8765,
+def main(config_path: str, *, host: str | None = None, port: int | None = None,
          open_browser: bool = True) -> int:
     logs = LogBuffer()
     logging.getLogger().addHandler(logs)
@@ -1315,22 +1375,41 @@ def main(config_path: str, *, host: str | None = None, port: int = 8765,
     server = make_server(path, host=host, port=port, logs=logs)
     ctrl = server.ctrl
     port_ = server.server_address[1]
-    url = f"http://127.0.0.1:{port_}/?t={server.token}"
-    print("\n  Job Radar dashboard:  " + url, flush=True)
+    shown = "" if port_ == 80 else f":{port_}"
+    url = f"http://127.0.0.1{shown}/"
+    print("\n  Job Radar:            " + url, flush=True)
+    print("  Administrator page:   " + url + "admin", flush=True)
     print("  Keep this window open — closing it stops Job Radar.\n", flush=True)
+    if server.ctrl.network.get("wanted_port") == DEFAULT_PORT and port_ != DEFAULT_PORT:
+        if sys.platform.startswith("win"):
+            print(f"  Port 80 is taken by another program (IIS, if installed), so the dashboard is on port {port_}.\n"
+                  "  To use port 80, stop or move IIS's site on port 80, then restart Job Radar.\n", flush=True)
+        else:
+            print(f"  Port 80 needs extra rights on Linux (or another program has it), so the dashboard is on port {port_}.\n"
+                  "  To use port 80, see README > Running on Ubuntu (setcap), then restart Job Radar.\n", flush=True)
     if not server.local_only:
+        from .firewall import ensure_open
         from .netinfo import addresses
 
+        fw = ensure_open(port_)
+        server.ctrl.network["firewall"] = fw
+        print(f"  {fw['message']}" + (f"\n    {fw['command']}" if fw.get("command") else ""), flush=True)
         for a in addresses():
-            where = "through Tailscale (from anywhere)" if a["kind"] == "tailscale" else "on your network"
-            print(f"  From another device {where}:  http://{a['ip']}:{port_}/  (log in there)", flush=True)
-        print("\n  Other devices can reach the dashboard; people log in with their account.\n"
-              "  Only allow this on networks you trust (home Wi-Fi, Tailscale).\n")
+            where = "through Tailscale (from anywhere)" if a["kind"] == "tailscale" else "on this network"
+            print(f"  From another computer {where}:  http://{a['ip']}{shown}/  (log in there)", flush=True)
+        print(f"  From the internet: http://<this server's public address>{shown}/ (on a cloud server, also open\n"
+              f"  port {port_} in its cloud firewall / security group)", flush=True)
+        print("\n  Anyone who can reach this page can sign up; people log in with their account.\n")
+    admin = server.ctrl.service.state.user_get(1)
+    if admin and not admin.get("password_hash"):
+        print(f"  The administrator has no password yet: open {url}admin, log in as \"admin\",\n"
+              "  and the password you type (twice) becomes the administrator password.\n", flush=True)
     if not path.exists():
         log.info("no config file yet at %s — it will be created when you save settings", path)
     ctrl.start()
     if open_browser:
-        threading.Timer(0.6, lambda: webbrowser.open(url)).start()
+        if _has_screen():
+            threading.Timer(0.6, lambda: webbrowser.open(url + "#signup")).start()   # the sign-up page
     try:
         server.serve_forever(poll_interval=0.5)
     except KeyboardInterrupt:

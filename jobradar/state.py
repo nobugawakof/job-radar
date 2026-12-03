@@ -151,7 +151,7 @@ CREATE TABLE IF NOT EXISTS messages (
 CREATE INDEX IF NOT EXISTS messages_by_conversation ON messages (conversation_id, sent_at);
 """
 # Tables that hold one person's data. Every row carries user_id (1 = the
-# administrator, kof311, who owns everything that existed before accounts).
+# administrator, "admin", who owns everything that existed before accounts).
 _USER_TABLES = {
     "applications": """CREATE TABLE IF NOT EXISTS applications (
     user_id     INTEGER NOT NULL DEFAULT 1,
@@ -234,7 +234,7 @@ CREATE TABLE IF NOT EXISTS sessions (
 CREATE INDEX IF NOT EXISTS sessions_by_user ON sessions (user_id);
 """
 ADMIN_ID = 1
-ADMIN_USERNAME = "kof311"
+ADMIN_USERNAME = "admin"
 RUNS_KEPT = 500
 
 _APP_FIELDS = ("at", "mode", "status", "channel", "contact", "title", "source_url", "message",
@@ -334,6 +334,10 @@ class State:
             db.executescript(_SCHEMA + "\n".join(_USER_TABLES.values()) + _ACCOUNT_SCHEMA)
             db.execute("INSERT OR IGNORE INTO users (id, username, role, created_at) VALUES (?, ?, 'admin', ?)",
                        (ADMIN_ID, ADMIN_USERNAME, iso(utcnow())))
+            # The administrator used to be called kof311; it keeps its data and password.
+            db.execute("UPDATE users SET username = ? WHERE id = ? AND username != ? AND NOT EXISTS "
+                       "(SELECT 1 FROM users WHERE username = ? AND id != ?)",
+                       (ADMIN_USERNAME, ADMIN_ID, ADMIN_USERNAME, ADMIN_USERNAME, ADMIN_ID))
             if version < SCHEMA_VERSION:
                 db.execute(f"PRAGMA user_version={SCHEMA_VERSION}")
         except BaseException:
@@ -807,6 +811,11 @@ class State:
         return {r["status"]: r["n"] for r in self._q(
             "SELECT status, COUNT(*) AS n FROM applications WHERE user_id = ? GROUP BY status", (self.user_id,))}
 
+    def application_counts_all(self) -> dict[str, int]:
+        """Everyone's applications by status (the administrator's Overview)."""
+        return {r["status"]: r["n"] for r in self._q(
+            "SELECT status, COUNT(*) AS n FROM applications GROUP BY status")}
+
     # ------------------------------------------------------- apply queue
     def queue_has(self, fingerprint: str) -> bool:
         return self._one("SELECT 1 FROM apply_queue WHERE user_id = ? AND fingerprint = ?",
@@ -905,6 +914,32 @@ class State:
         sets = ", ".join(f"{k} = ?" for k in fields)
         with self._tx() as db:
             db.execute(f"UPDATE users SET {sets} WHERE id = ?", (*fields.values(), user_id))
+
+    def personal_summary(self, user_id: int) -> dict[str, Any]:
+        """How much personal data an account holds (profile name, applications, conversations)."""
+        prof = self._one("SELECT data FROM profile WHERE user_id = ?", (user_id,))
+        try:
+            name = (json.loads(prof["data"]) or {}).get("name", "") if prof else ""
+        except (TypeError, ValueError):
+            name = ""
+        apps = self._one("SELECT COUNT(*) AS n FROM applications WHERE user_id = ?", (user_id,))["n"]
+        convs = self._one("SELECT COUNT(*) AS n FROM conversations WHERE user_id = ?", (user_id,))["n"]
+        return {"has_profile": bool(prof), "profile_name": name, "applications": apps, "conversations": convs,
+                "any": bool(prof) or bool(apps) or bool(convs)}
+
+    def move_personal_data(self, from_id: int, to_id: int) -> None:
+        """Give every personal row of one account (profile, applications, queue,
+        cooldowns, pauses, conversations) to another account."""
+        with self._tx() as db:
+            db.execute("DELETE FROM profile WHERE user_id = ? AND EXISTS (SELECT 1 FROM profile WHERE user_id = ?)",
+                       (to_id, from_id))
+            for table in _USER_TABLES:
+                db.execute(f"UPDATE OR IGNORE {table} SET user_id = ? WHERE user_id = ?", (to_id, from_id))
+
+    def set_resume_file(self, fingerprint: str, path: str) -> None:
+        with self._tx() as db:
+            db.execute("UPDATE applications SET resume_file = ? WHERE user_id = ? AND fingerprint = ?",
+                       (path, self.user_id, fingerprint))
 
     def user_delete(self, user_id: int) -> None:
         """Remove an account and all of its personal data (not the administrator)."""

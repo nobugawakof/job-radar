@@ -66,87 +66,120 @@ Everything is set up from a page in your browser: no config file to edit.
   python3 -m jobradar.cli web
   ```
 
-Your browser opens the dashboard, which walks you through three steps:
+Your browser opens the dashboard. Set it up in three steps:
 
-1. **Telegram bot.** Create a bot with @BotFather, paste its token, press
+1. **Scrape bot settings.** Create a bot with @BotFather, paste its token, press
    **Start** in your bot, then click **Find my chat**. No need to look up your
    chat id by hand.
-2. **Job search.** Tick the sites to search and type your keywords.
-3. **Switch on automatic checks** on the Overview page.
+2. **Job search.** Under **Sources**, paste the places to search (a
+   Telegram channel, a job board page, an RSS feed), and type your keywords.
+3. **Switch on automatic checks** at the bottom of **Scrape bot settings**
+   (and choose how often: every 1–24 hours).
 
-Optional tabs: **AI** (paste a free Gemini key, then click **Test**) and
-**Auto-apply** (upload your résumé, log in to your Telegram account with a
-code, set up email, and preview drafts). **Applications** and **Activity** show
-what happened and why.
+Optional: the **AI** tab (paste a free Gemini key, then click **Test**), which
+also holds the **Auto-apply** switch (Off / Dry run / Semi-auto / Auto; it
+needs AI).
+**Activity** shows what happened and why; each user sees their own
+applications on their **Applications** tab.
 
-Keep the window open: closing it stops Job Radar. By default the dashboard only
-accepts connections from your own computer (to open it on your phone or another
-computer, see below). Opening it needs the link the program prints, which logs
-your browser in with a private cookie, and secrets are never shown back in full.
+The dashboard shows only the settings you need. Less common ones are set in
+`config.toml` and keep their values: applications per day (`apply_daily_cap`),
+wait between sends (`apply_delay_seconds`), contact cooldown
+(`apply_contact_cooldown_days`), maximum job age for applying
+(`apply_max_age_days`), the fit score needed (`apply_min_score`, 90 at least), the
+message language (`message_language`, Chinese), apply-only / never-apply words
+(`apply_keywords` / `apply_exclude_keywords`), paper size (`resume_page_size`),
+the page limit (`resume_max_pages`, 3), the message templates used without AI
+(`apply_template_zh` / `apply_template`), the repost window
+(`repost_window_days`), most jobs per check (`max_messages_per_run`) and
+"only jobs that state a salary" (`require_salary`).
 
-### Open the dashboard on your phone or another computer
+Settings save themselves: a click, switch, dropdown or list change is saved at
+once, and typed text as soon as you pause or leave the field (a small "Saved"
+note shows it). API keys and tokens are saved when you leave their field. The
+Profile page is the exception: it has a **Save profile** button, because a
+profile can only be saved once name, job title and education are filled in.
 
-Job Radar keeps running on your computer; other devices just open its page.
+Keep the window open: closing it stops Job Radar. The dashboard is on port 80
+and other computers can open it too (see below); everyone logs in with an
+account; launching Job Radar opens the **Create account** page. Secrets are
+never shown back in full.
 
-**On the same Wi-Fi (home network)**
+### Open the dashboard from other computers and the internet
 
-1. On the **Overview** page, turn on **Allow other devices to open this
-   dashboard**, save, then restart Job Radar (close its window, open it again).
-2. If Windows asks whether to allow Job Radar on the network, allow it for
-   **Private networks** only (not Public).
-3. The **Use on other devices** card now shows the address with a QR code.
-   Scan it with your phone's camera, or type the address on the other computer,
-   then log in (see **Accounts** below). The window also prints the address.
+Job Radar listens on **port 80 on every network**, so other computers open it
+at `http://<server address>/` and log in (see **Accounts** below). There's
+nothing to switch on. The window prints the addresses when Job Radar starts;
+any device on the same network can open them.
 
-**From anywhere, safely: Tailscale**
+**What has to let it through**
+1. **Windows Firewall.** When Job Radar runs **as administrator**, it opens
+   port 80 in Windows Firewall itself (rule "Job Radar dashboard") and says so
+   in its window. Otherwise the window shows the one command to run in
+   PowerShell as administrator.
+2. **Port 80 must be free.** IIS uses port 80 when it's installed. If so, Job
+   Radar starts on 8080 instead and says so. To get port 80, stop or move IIS's
+   site: IIS Manager → Sites → **Default Web Site** → Bindings (change 80 to
+   another port) or **Stop**, then restart Job Radar.
+3. **On a cloud server** (AWS, Azure, Google Cloud…), the address Windows
+   knows (e.g. `10.x.x.x`) is private. From outside use the server's
+   **public** address, the one you use for Remote Desktop, and allow port 80
+   in the cloud's own firewall (AWS: EC2 → Instances → Security → security
+   group → Edit inbound rules; often already open for IIS).
 
-[Tailscale](https://tailscale.com) is a free, encrypted private network
-between your own devices. Nothing is opened to the internet, and you don't
-change any router settings.
+**Tailscale (optional)** is a free, encrypted private network between your
+own devices, for when you can't open ports: install it on the server and your
+PC with the same account, and the window prints a **through Tailscale**
+address (`100.…`).
 
-1. Install Tailscale on the computer that runs Job Radar and on your phone or
-   laptop, and sign in to the **same account** on both.
-2. Turn on **Allow other devices** in Job Radar and restart it, as above.
-3. The **Use on other devices** card now also shows a **Through Tailscale**
-   link (an address starting with `100.`). Open it from your phone, wherever
-   you are, as long as Tailscale is connected on both devices.
-4. Optional: in the Tailscale admin console you can restrict which of your
-   devices may reach this computer.
-
-**Keep it safe**
-
-- Other devices must log in. The secret link Job Radar prints logs in the
-  administrator only on the computer that runs it.
-- Anyone who can open the page can create an account (see **Accounts**), so
-  only allow other devices on networks where you know who's there.
-- On the home network, the page travels unencrypted (plain HTTP), so allow it
-  only on a network you trust. Leave the switch off on public Wi-Fi. Tailscale
-  encrypts everything.
-- **Don't forward a port on your router** to expose Job Radar to the internet;
-  use Tailscale instead.
-- Command line: `python3 -m jobradar.cli web --host 0.0.0.0` does the same for
-  one run; `--host 127.0.0.1` keeps it local whatever the switch says.
+**Keep it safe on the internet**
+- Set the administrator password **first**: on `/admin`, log in as `admin` (password typed
+  twice) right after starting Job Radar, before anyone else does.
+- Anyone who can reach the page can create an account; restrict or delete
+  accounts on the **Users** page.
+- The page uses plain HTTP, so passwords cross the internet unencrypted. Use
+  only for accounts you'd accept that for, or put it behind HTTPS.
+- `python3 -m jobradar.cli web --host 127.0.0.1` keeps it to this computer only.
 
 ### Accounts: administrator and users
 
 Job Radar can be shared: each person has an account with their own profile,
 Telegram account, job alerts, applications and conversations.
 
-**The administrator is `kof311`.** Nobody else can register that name.
-- On the computer that runs Job Radar, the link it prints logs you in as kof311
-  (as before).
-- To use kof311 from another device, set a password first: **Account** (top
-  right) → new password, or run `python3 -m jobradar.cli admin-password`.
-- The administrator sees and manages everything: the bot, job search, AI keys,
-  auto-apply settings, review queue, activity, everyone's applications, and
-  the **Users** page.
+**Two separate pages**
+- `http://<server>/`: **general users** log in or create an account here. Any
+  name except `admin` (and a few reserved ones) is a general user.
+- `http://<server>/admin`: the **administrator page**. Only the account
+  `admin` can log in here, and `admin` can't log in on the user page.
+
+**The administrator is `admin`.**
+- **First login sets the password.** Until `admin` has a password, the first
+  login on `/admin` chooses it (typed twice), and the page says so. Do this
+  right after starting Job Radar, so no one else gets there first. The
+  password isn't stored in the program or on GitHub, only (hashed) in your
+  database. After that it's a normal login.
+- Nothing logs in as admin automatically, not even on the server. Change the
+  password under **Account** (top right), or reset it on the server with
+  `python3 -m jobradar.cli admin-password`.
+- Upgrading from a version where the administrator was `kof311`: that account
+  becomes `admin`, with the same data and password.
+- The administrator page is for **settings and management only**: the bot,
+  job search, AI keys and the auto-apply switch, review queue, activity, and
+  the **Users** page (with each user's sent count; the Overview counts
+  everyone's applications). It has no Profile, Messages or Applications, and
+  the administrator doesn't apply for jobs. To job-hunt
+  yourself, create a general account on `/` like everyone else.
+- The administrator has no Telegram login: public job channels are read
+  through Telegram's public web preview, and each user links their own account.
 
 **Users sign up themselves** (**Create account** on the login page) and are
 logged in at once. A user only sees:
 - **Profile**: the facts their résumé is made from;
 - **My Telegram**:
-  1. link their own Telegram account (phone → code; the administrator must
-     have entered the Telegram API ID/hash);
+  1. link their own Telegram account: their own **API ID** and **API hash**
+     (free, from <https://my.telegram.org> → *API development tools*), then
+     phone → code. The API ID/hash are kept next to their login file on the
+     server (`sessions/user-<id>.app.json`), never in the database;
   2. link their alerts chat: **Link my bot chat** opens the Job Radar bot and
      sends `/start CODE`;
   3. see whether auto-apply is on for them;
@@ -161,8 +194,9 @@ administrator's.
   Telegram account and a complete profile gets their own applications: a
   résumé made from *their* profile, sent from *their* Telegram account, with
   their own daily cap, cooldowns and "applied" notices.
-- Users apply by Telegram only; email goes out from the administrator's
-  mailbox, so it's used for the administrator's applications only.
+- Users apply by Telegram only (sending email per user is not built yet,
+  status.md A1), so postings that list only an email address are not applied
+  to.
 - Replies from recruiters show up in each user's own **Messages**.
 
 **Managing accounts (Users page)**
@@ -173,6 +207,12 @@ administrator's.
 - **Delete**: removes the account, its profile, applications, conversations,
   résumés and Telegram login. The administrator can't be restricted or
   deleted.
+- **Your own job-hunting data** (shown only when there is some): a profile,
+  applications or conversations the administrator account still holds from
+  before accounts existed. Pick a new username and password and click **Move
+  to this account**: the profile, applications (with their résumé PDFs),
+  queue, cooldowns and conversations move to that general account. Log in
+  with it on `/` and link your Telegram there again.
 
 **Security**
 - Passwords are stored salted and hashed (PBKDF2), never as text.
@@ -199,9 +239,11 @@ Older versions kept these files loose beside the program; they're moved into
 the folder automatically the first time. You never need to open them, because
 the dashboard manages them all.
 
-**Backup and restore:** on the Overview page, **Download backup** saves
-settings, history and résumé as one `.zip`. Tick the box to include your
-Telegram login, but only when moving to another computer. **Restore from a
+**Backup and restore:** on the **Backup** tab (administrator page),
+**Download backup** saves the settings and keys and the database (accounts,
+profiles, applications, messages, history) as one `.zip`; résumé PDFs are made
+again from the profiles. Users' Telegram logins aren't included (status.md
+A2); they link them again. **Restore from a
 backup…** puts it back; the files it replaces are moved to a
 `before-restore-<time>` folder, never deleted. Without the dashboard:
 
@@ -212,6 +254,120 @@ python3 -m jobradar.cli backup                       # writes jobradar-backup-<d
 ```bash
 python3 -m jobradar.cli restore jobradar-backup-20261126-0930.zip
 ```
+
+## Running on Ubuntu (or another Linux server)
+
+Job Radar is plain Python, so it runs on Ubuntu as it does on Windows.
+
+**Easiest: the ready-built program.** In the repository's **Actions** tab,
+open the latest *build-exe* run and download **jobradar-linux** (built on
+Ubuntu 22.04; runs on 22.04 and newer, x86-64). Then on the server:
+
+```bash
+unzip jobradar-linux.zip                    # gives jobradar-linux-x86_64.tar.gz
+tar -xzf jobradar-linux-x86_64.tar.gz
+cd jobradar
+sudo ./install.sh
+```
+
+`install.sh` puts the program in `/opt/job-radar` (data in
+`/opt/job-radar/jobradar-data`), installs the Chinese résumé font, and runs it
+as a systemd service on port 80 that starts at boot (log:
+`journalctl -u jobradar -f`). Running it again with a newer download updates
+the program and keeps your data. Moving from Windows: stop the service
+(`sudo systemctl stop jobradar`), copy your `jobradar-data` folder over
+`/opt/job-radar/jobradar-data`, then `sudo systemctl start jobradar`. Without
+the installer, `./jobradar` also runs by hand (on port 8080 unless started as
+root), with its data folder beside it.
+
+**From the source code** instead:
+
+**1. Python 3.11 or newer.** Ubuntu 24.04 has 3.12. Ubuntu 22.04 ships 3.10,
+so install 3.11 there and use `python3.11` instead of `python3` below.
+
+```bash
+sudo apt update
+sudo apt install -y git python3 python3-venv fonts-wqy-zenhei
+# Ubuntu 22.04 only:
+sudo apt install -y python3.11 python3.11-venv
+```
+
+`fonts-wqy-zenhei` is the Chinese font embedded in résumé PDFs (Noto CJK
+can't be used: its fonts are CFF-based).
+
+**2. The program and its own Python environment.**
+
+```bash
+sudo mkdir -p /opt/job-radar && sudo chown $USER /opt/job-radar
+git clone https://github.com/nobugawakof/job-radar.git /opt/job-radar
+cd /opt/job-radar
+python3 -m venv .venv
+.venv/bin/pip install telethon        # only needed for users' Telegram logins
+```
+
+Moving from Windows? Copy the whole `jobradar-data` folder to
+`/opt/job-radar/jobradar-data` (or use **Backup → Download / Restore**).
+
+**3. Port 80.** Linux lets only root use ports below 1024. The systemd
+service in step 5 gets port 80 by itself (`AmbientCapabilities`). To use
+port 80 when you start it by hand, allow this Python once:
+
+```bash
+sudo setcap 'cap_net_bind_service=+ep' "$(readlink -f /opt/job-radar/.venv/bin/python)"
+```
+
+or do nothing, and Job Radar uses port 8080 (it says so in its log). Open
+the port in the firewall, and on a cloud server in its security group too:
+
+```bash
+sudo ufw allow 80/tcp      # or 8080/tcp
+```
+
+**4. Try it.**
+
+```bash
+cd /opt/job-radar
+.venv/bin/python -m jobradar.cli --config /opt/job-radar/jobradar-data/config.toml web --no-browser
+```
+
+Open `http://<server address>/admin` and set the administrator password.
+
+**5. Keep it running** (starts at boot, restarts after a crash) with a
+systemd service. Create `/etc/systemd/system/jobradar.service`:
+
+```ini
+[Unit]
+Description=Job Radar
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=YOUR_USER
+WorkingDirectory=/opt/job-radar
+ExecStart=/opt/job-radar/.venv/bin/python -m jobradar.cli --config /opt/job-radar/jobradar-data/config.toml web --no-browser
+AmbientCapabilities=CAP_NET_BIND_SERVICE
+Restart=on-failure
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target
+```
+
+Then:
+
+```bash
+sudo systemctl daemon-reload
+sudo systemctl enable --now jobradar
+journalctl -u jobradar -f        # the log (what the Windows window shows)
+```
+
+After updating the code (`git pull`), run `sudo systemctl restart jobradar`.
+If you used `setcap`, run it again whenever the system's Python is
+upgraded.
+
+The Windows `.exe` and the Linux program are built by the same workflow
+(`.github/workflows/build-exe.yml`); the Linux job also runs all tests and
+checks that the built program starts and serves the dashboard.
 
 ## Quick start — command line
 
@@ -251,7 +407,7 @@ export JOBRADAR_TELEGRAM_CHAT_ID=987654321
 
 | Command | Does |
 |---|---|
-| `web [--port N] [--no-browser]` | Open the dashboard (set up, run and watch everything in your browser) |
+| `web [--no-browser]` | Open the dashboard (port 80, reachable from other computers; `--host 127.0.0.1` = this computer only) |
 | `run` | One collection cycle → one Telegram digest |
 | `serve` | Loop forever, running every `run_interval_hours` |
 | `sources` | List configured sources and their state |
@@ -259,14 +415,60 @@ export JOBRADAR_TELEGRAM_CHAT_ID=987654321
 | `telegram-login` | Log **your own** Telegram account in, once (for auto-apply) |
 | `test-apply [--posting FILE] [--send]` | Draft an application for a sample (or real) posting; `--send` delivers it to yourself |
 | `resume [--posting FILE] [-o FILE]` | Make your résumé PDF from your profile (tailored to a posting, with AI) |
-| `admin-password` | Set or reset the administrator (kof311) password |
+| `admin-password` | Set or reset the administrator (admin) password |
 | `applications` | List recent auto-apply results, the queue, and any paused channel |
 
 ## Sources
 
-**Just list the sites you want** in two arrays — `en` (global/English) and `cn`
-(Chinese). The split is only for your own tidiness; both are searched together.
-Each URL is turned into the right kind of source automatically:
+**On the dashboard:** Job search → **Sources**. Paste one or more links,
+one per line, and click **Add**, for example:
+
+```
+https://t.me/webjobs_Ari
+https://v2ex.com/go/jobs
+https://remoteok.com/remote-dev-jobs.rss
+```
+
+Each link gets a row saying what Job Radar will read it as (Telegram channel,
+V2EX, Reddit, Hacker News, feed, or web page), whether it's working
+(working / failed checks / switched off, with **turn back on**), and a
+**Remove** button. A link that can't be read (an invite link, BOSS直聘,
+LinkedIn…) isn't added; the page says why. Changes are saved at once and
+used from the next check. With no sources at all, three built-in ones are
+used (Hacker News, We Work Remotely, Bluesky).
+
+**Jobs from sites Job Radar can't read** (WeChat, Xiaohongshu, BOSS直聘,
+LinkedIn… anything behind a login): two ways in.
+
+- **Forward them to the bot.** In Telegram, forward or paste the job's text
+  to the Job Radar bot (from the admin's chat or a user's linked chat). The
+  bot answers "Got it", and at the next check the job goes through the same
+  filters, AI check, alerts and auto-apply as any other. Messages from chats
+  that aren't linked are refused.
+  **Links work too, when the page is public**: share a WeChat 公众号 article
+  (`mp.weixin.qq.com/s/…`) or any public job page to the bot and it opens
+  that one page right away and replies "Opened the link: <title>". Links to
+  sites that need a login (Weibo, Douyin, Xiaohongshu, Zhihu, QQ, BOSS直聘,
+  LinkedIn…) and pages that answer with a bot check (e.g. WeChat's 环境异常)
+  get "couldn't read that link (…)", so forward the text instead. Job Radar
+  never logs in to those sites or tries to pass their checks.
+- **Job-alert emails.** Subscribe to job alerts on those sites with your own
+  account, then fill in **Job search → Job-alert emails** (mail server, email
+  address, and an app password; for Gmail `imap.gmail.com` and an
+  [App Password](https://myaccount.google.com/apppasswords)). Each check reads
+  the last few days of email read-only (nothing is marked read, moved or
+  deleted) and turns each job link in an alert into its own job. The password
+  is kept in `config.toml` like the other keys (`imap_host`, `imap_port`,
+  `imap_user`, `imap_password`, `imap_folder`, `imap_days`). Use a mailbox
+  that mostly gets job alerts: other emails with job-like links are read too
+  (the filters and the AI check then drop what doesn't fit).
+
+Job Radar doesn't log in to those sites, solve their CAPTCHAs or copy their
+request signatures: that breaks their terms and, in China, can be illegal.
+
+**In `config.toml`** the same list is the `en` array (an older `cn` array is
+still read, and the dashboard folds it into `en` when you save). Each URL is
+turned into the right kind of source automatically:
 
 ```toml
 en = [
@@ -280,17 +482,49 @@ cn = [
 ]
 ```
 
-**Telegram job channels:** add `t.me/<channel>` (or `@channel`) to either
-list. With your own Telegram account logged in, the same login auto-apply
-uses (dashboard → Auto-apply → Your Telegram account), Job Radar reads any
-*public* channel's recent posts without joining it. Without that login, it can
-only read channels your bot has been added to. Your bot's messages are read
-by a single background "inbox" that remembers its place, so nothing is read
-twice or missed when many arrive.
+**Telegram job channels:** add `t.me/<channel>` (or `@channel`) under
+**Sources**. Public channels are read through Telegram's public web preview
+(`https://t.me/s/<channel>`, the page anyone can open in a browser), so no
+Telegram login is needed; Job Radar reads up to about 100 recent posts per
+check. A channel whose owner turned the preview off, or a private one, can
+only be read if your bot is added to it (as an admin). Your bot's messages
+are read by a single background "inbox" that remembers its place, so nothing
+is read twice or missed when many arrive. (An older setup with a Telegram
+login in `telegram_session_path` still reads channels through it.)
 
 Job Radar recognises common domains (Hacker News, WeWorkRemotely, V2EX, Ruby
-China, Reddit `/r/<sub>`, X/Twitter, Bluesky) and maps them to the correct
-collector. An unknown URL that looks like a feed (`.rss` / `.xml` / `.atom` /
+China, Reddit `/r/<sub>`, X/Twitter, Bluesky, PTT boards, 电鸭 Eleduck,
+程序员客栈 Proginn, 码市 Codemart) and maps them to the correct collector:
+
+- **PTT** (`ptt.cc/bbs/Soft_Job`, or any board): the board's public Atom feed.
+- **X (Twitter)**: paste an X **search link** (search on x.com, then copy
+  the address, e.g. `https://x.com/search?q=招聘 远程 web3`) to search those
+  exact words, or an **account link** (`https://x.com/remoteok`) for that
+  account's posts. Each link is its own search; plain `x.com` uses a general
+  English "hiring developer" search. Retweets are skipped. It needs a
+  **paid X API plan** (X's free plan can't read posts; check current prices
+  at developer.x.com): paste the plan's **Bearer token** in **Job search → X
+  (Twitter)**. To save the plan's monthly read limit, each check reads only
+  posts newer than the last check, at most 25 per search, and every search
+  excludes South Asia at X's side (`-India -Pakistan -LPA -Bangalore …`, see
+  `EXCLUDE` in `collectors/twitter.py`), so those posts aren't even read.
+  Recent search reaches back 7 days.
+- **Douban groups** (`douban.com/group/<id>`) and **Baidu Tieba** forums
+  (`tieba.baidu.com/f?kw=<name>`): the newest topics of a public group or
+  forum, read like the sites below (best effort; other Douban pages need a
+  login and can't be added).
+- **电鸭 `eleduck.com`, 程序员客栈 `proginn.com`, 码市 `codemart.com`**: no
+  feed, so Job Radar opens the list page (the address you paste, or the
+  site's home / project list), follows up to 10 links that look like single
+  posts, and reads each one. Best effort: it follows robots.txt, and if the
+  page is built by JavaScript (no post links in it) or keeps failing, the
+  source switches itself off after three checks and you're told. Paste a
+  category page (e.g. 电鸭's 招聘 category) to narrow it. If a site answers
+  with a bot check (验证码 / CAPTCHA) instead of the post, that page is never
+  passed on as a job; Job Radar doesn't try to pass bot checks, and a site
+  that keeps answering with one switches itself off.
+
+ An unknown URL that looks like a feed (`.rss` / `.xml` / `.atom` /
 `/feed`) is fetched as RSS; anything else is a best-effort scrape. If both `en`
 and `cn` are empty, three built-in sources are used (Bluesky, Hacker News,
 WeWorkRemotely).
@@ -311,8 +545,9 @@ add `[[sources]]` blocks — they're used *in addition to* `en`/`cn`:
 | `rss` | A | `url` | Any RSS/Atom feed |
 | `reddit` | A | `subreddit`, `listing` | Set `reddit_client_id` / `reddit_client_secret` in config |
 | `twitter` (`x`) | A | `query` | Set `x_bearer_token` in config — **requires a paid X API plan** |
-| `telegram` | A | `channel` | Or just list `t.me/<channel>` / `@channel` in `en`/`cn`. Reads any public channel through your logged-in Telegram account (see Auto-apply); without it, only channels your bot was added to |
+| `telegram` | A | `channel` | Or just add `t.me/<channel>` / `@channel` under Sources. Reads public channels through the web preview (no login); otherwise only channels your bot was added to |
 | `scrape` | B | `url`, `block_pattern` | Best-effort HTML; expected to break |
+| `listing` | B | `url`, `link_pattern`, `max_posts` | List page → up to 10 post pages (电鸭, 程序员客栈, 码市); best effort |
 
 ### Chinese (and other non-English) jobs
 
@@ -338,7 +573,7 @@ new source is one class implementing the `Collector` interface.
 A transient HTTP error (including a one-off `403`) is treated as a retryable
 failure, not a permanent block — a single blip won't kill a source. If a source
 does get disabled after repeated failures, turn it back on from the dashboard
-(**Job search → Source status**). To reset everything, delete `jobradar.db`;
+(**Job search → Sources**, "turn back on"). To reset everything, delete `jobradar.db`;
 you'll only risk re-sending recent postings once.
 
 The **HN** source specifically reads the current monthly *"Ask HN: Who is
@@ -351,7 +586,26 @@ job-seeker posts.
 Off by default — **the bot works fully without it.** When on, each posting
 *about to be sent* is enriched into cleaner fields plus separate
 **Responsibilities / Requirements** lists — the parts rule-based parsing can't
-reliably split out of free-form text. Two providers:
+reliably split out of free-form text.
+
+**The AI is also the final check.** In the same call it decides whether the
+job really matches your search, and drops it when it doesn't:
+- not an employer hiring (job seekers, "for hire" freelancers, ads);
+- the role is in another field (sales, marketing, recruiting, support…) and a
+  keyword like "AI" or "backend" only appears in passing (the company's
+  product, its tech stack);
+- it clearly breaks a filter: on-site/hybrid when you want remote, hiring
+  only outside your regions, pay clearly below your monthly floor.
+
+It judges against your keywords, "Never send" words, remote switch, regions,
+salary floor and, best of all, **Job description (AI check)** on the Job
+search tab (`ai_match_description`), e.g. "Backend or full-stack developer
+(Python, Go, Node.js), remote. No sales, marketing or support roles." Missing
+information is never a reason to drop a job, and when the AI is unsure or
+unavailable the job is kept. Each dropped job is logged on the Activity tab
+with the AI's reason.
+Keyword filters alone can't tell what a job is mainly about, so with AI off
+loosely related jobs do get through. Two providers:
 
 **Google Gemini — has a free tier** (recommended). Get a key at
 [aistudio.google.com/apikey](https://aistudio.google.com/apikey):
@@ -371,6 +625,33 @@ ai_provider       = "claude"
 ai_model          = "claude-haiku-5-5"   # cheaper, or "claude-opus-5-5"
 anthropic_api_key = "sk-ant-..."
 ```
+
+**OpenAI-compatible (DeepSeek, Qwen…)**: any service with an OpenAI-style
+chat API. Choose **OpenAI-compatible** on the AI tab, paste its key, and
+leave the server address empty for DeepSeek (`https://api.deepseek.com`,
+model `deepseek-chat`), or enter another, e.g. Alibaba Qwen's
+`https://dashscope-intl.aliyuncs.com/compatible-mode/v1` with model
+`qwen-plus`:
+
+```toml
+use_ai         = true
+ai_provider    = "openai"
+openai_api_key = "sk-..."
+ai_base_url    = ""            # empty = DeepSeek
+ai_model       = ""            # empty = deepseek-chat
+```
+
+Everything works the same (final check, fit score, tailored résumés, résumé
+import from pasted text), with the same no-invention checks on résumés. It
+can't read PDF files, so importing a résumé needs its text.
+
+**Where the AI works:** the Claude and Gemini APIs aren't offered in
+mainland China or Hong Kong. A server there gets `403 Request not allowed`,
+and each check then sends one alert ("AI check unavailable this run…") and
+lets the filters decide alone. Either run Job Radar on a server in a
+supported region (for example AWS Singapore, `ap-southeast-1`, or Tokyo),
+or choose OpenAI-compatible with a provider that serves your server's
+region.
 
 The API is called only for postings that already passed the filter and dedup (at
 most once each), and any failure — no key, network error, refusal, rate limit —
@@ -395,31 +676,40 @@ delivered posting ─▶ names a contact? ─▶ passes apply gates? ─▶ AI f
 
 ### Set it up
 
-1. **Your profile → your résumé.** On the dashboard's **Profile** page, enter
-   your details; Job Radar makes the résumé PDF from them (see
-   [Résumés made from your profile](#résumés-made-from-your-profile)). Or set
-   **Résumé to send → My own PDF** and upload one (`resume_source = "uploaded"`).
+1. **Your profile → your résumé.** Each user, logged in on `/`, enters their
+   details on the **Profile** page; Job Radar makes the résumé PDF from them
+   (see [Résumés made from your profile](#résumés-made-from-your-profile)).
 2. **AI (recommended).** Set `use_ai = true` and a Gemini or Claude key (see
    above). For each posting the AI scores how well your résumé fits (0–100) and
    writes a short, specific message. It uses only facts from your résumé, in
-   your message language (below). Postings below `apply_min_score` are skipped.
-   Without AI, `apply_keywords` is required and every application uses your
-   fixed template (`apply_template_zh` in Chinese, `apply_template` in English).
+   your message language (below). Only near-perfect matches are applied to: a
+   fit score of at least **90/100** (`apply_min_score`; a lower value is raised
+   to 90). The score is judged from the profile exactly as the user entered it,
+   **before** any résumé is made, so tailoring can't raise it: a job that
+   scores below 90 gets no résumé and no application, and most jobs you're
+   sent will not be applied to. Only jobs that pass get a résumé tailored to
+   them. On the dashboard, auto-apply
+   needs AI. (Without AI, `apply_keywords` in `config.toml` is required and every
+   application uses the fixed template, `apply_template_zh` / `apply_template`.)
 3. **Telegram account** (for Telegram contacts). A bot can't message people who
-   never started it, so this logs in as *you*:
+   never started it, so each user links their own account under **My
+   Telegram** (their own API ID/hash from <https://my.telegram.org>, then
+   phone → code). On the server, install Telethon:
    ```bash
    pip install telethon
    ```
-   Get `telegram_api_id` / `telegram_api_hash` at <https://my.telegram.org> →
-   *API development tools*, enter them in the dashboard (or `config.toml`), then log in there, or run once:
+   Command line, for a single-user setup: put `telegram_api_id` /
+   `telegram_api_hash` in `config.toml` and run once:
    ```bash
    python3 -m jobradar.cli telegram-login
    ```
    It asks for the code Telegram sends you (and your 2FA password, if set) and
    saves `jobradar-data/jobradar-user.session`. **Keep that file private: it gives full access
    to your Telegram account.** It's git-ignored.
-4. **Email** (for email-only postings). Fill in the `smtp_*` settings. For
-   Gmail, use `smtp.gmail.com:587` with an
+4. **Email** (`smtp_*` settings in `config.toml`): only used by the
+   command-line `test-apply --send` and older single-user setups; the
+   dashboard no longer shows it, since users apply by Telegram. For Gmail, use
+   `smtp.gmail.com:587` with an
    [App Password](https://myaccount.google.com/apppasswords).
 5. **Check the wiring:**
    ```bash
@@ -474,10 +764,10 @@ A real bold font is used when your computer has one (e.g. Microsoft YaHei Bold).
 - **Newest job first.** Work experience is sorted by start date (2021.07,
   2021年7月, Jul 2021 and 2021 all work). If a job has no start date, your order
   is kept.
-- **Paper and length.** US Letter by default, as in the sample; or A4, or
-  automatic (Letter for US/Canada jobs, A4 elsewhere). You're warned when a
-  résumé runs past the page limit (2 by default). Both are under **Auto-apply →
-  Your résumé**.
+- **Paper and length.** US Letter, as in the sample. The AI aims for about
+  2–3 pages, keeping the bullets most relevant to the job when a history is
+  long; you're warned when a résumé runs past 3 pages. (`resume_page_size` and
+  `resume_max_pages` in `config.toml` change these.)
 - **Without AI**, the résumé is your profile as you typed it, nicely laid out.
 - **Preview** on the Profile page makes it now (paste a job post to see the
   tailored version). In dry run, every draft also comes with the résumé it
@@ -504,8 +794,7 @@ python3 -m jobradar.cli resume --posting job.txt -o tailored.pdf
 ### Message language: Chinese by default
 
 Applications, replies the AI writes, and the notices in your bot chat are in
-**Chinese (简体中文)** unless you change it (dashboard: **Auto-apply → Message
-language**):
+**Chinese (简体中文)** unless you change it in `config.toml`:
 
 ```toml
 message_language = "zh"     # "zh" (default) | "en" | "auto" = the job post's language
@@ -516,6 +805,27 @@ terms (Go, Kubernetes…) as they are. Without AI, `apply_template_zh` /
 `apply_email_subject_zh` are used for Chinese and `apply_template` /
 `apply_email_subject` for English. Both are editable in the dashboard.
 
+### Semi-auto: no Telegram login needed
+
+With **Semi-auto** (`apply_mode = "semi"`), Job Radar does everything except
+the sending: it checks the fit (90+), makes the tailored résumé and writes the
+message, then puts them in the user's own **bot chat**:
+
+1. a message with the job, the recipient and the ready text (tap it to copy),
+   and an **Open chat with @recruiter** button;
+2. the résumé PDF, to forward.
+
+The user taps the button, pastes the text, and forwards the PDF. For a job
+that only gives an email address, the message shows the address and subject
+instead. Users need a complete Profile and a linked **alerts chat** (My
+Telegram → Link my bot chat), but no Telegram login and no API ID/hash. Each
+job is handed over once, the same recruiter isn't handed over again within the
+cooldown, and the daily cap counts these too. The Applications tab lists them
+as "Sent to you to forward".
+
+In **Auto**, users who haven't linked their Telegram account get semi-auto
+instead, so nobody is left out while they can't get an API ID.
+
 ### Dry run first, then go live
 
 ```toml
@@ -525,8 +835,9 @@ apply_mode = "dry_run"
 In dry run, everything happens (gates, AI scoring, drafting, the daily cap)
 except contacting anyone. Each draft shows up in your bot chat as
 **📝 演练 — 将会投递（匹配度 82/100）** (English: *📝 DRY RUN — would apply*) with the recipient, the reason, and the
-full text. Run it for a few days and tune `apply_min_score`, `apply_keywords`
-and `apply_exclude_keywords` until you'd be happy to send every draft. Then:
+full text. Run it for a few days; if a draft isn't one you'd send, add the
+role to **Exclude** on the Job search tab (or `apply_exclude_keywords` in
+`config.toml`). Then:
 
 ```toml
 apply_mode = "auto"
@@ -622,7 +933,16 @@ career-advice threads, laid-off venting, freelancer-for-hire ads — so a post l
 "「求助帖」5 年前端又被裁…" never reaches you. What survives then passes through
 these stages, in order; a posting must pass all the ones you've configured:
 
-0. **Blocklist** — `exclude_keywords` drops whole role categories you never
+0. **A way to apply** — a post must say how to apply: a Telegram contact
+   (`@name`, `t.me/name`), an email, a link to apply, or a messenger ID
+   (微信 / VX / QQ / WhatsApp…). Posts on social sites and forums (Telegram,
+   X, Reddit, V2EX, PTT, Douban, Tieba, 电鸭, HN, forwarded text) without one
+   are dropped at once, before Review, the AI check and alerts ("no contact"
+   in the last check's counts); a job-board page (We Work Remotely, links
+   from job-alert emails) is itself where you apply. Jobs already waiting in
+   Review without a way to apply are cleared at the next check. On X, the
+   search itself only returns posts with a link or an @mention.
+   **Blocklist** — `exclude_keywords` drops whole role categories you never
    want (e.g. `["marketing", "growth", "sales", "市场推广", "用户增长"]`), even
    when the post matches a wanted keyword. Use it for "engineering only" so a
    marketing post that says "data-driven" doesn't sneak in via the `data`
@@ -630,11 +950,29 @@ these stages, in order; a posting must pass all the ones you've configured:
 1. **Keyword** — case-insensitive, variant-aware (`fullstack` also matches
    `full-stack` / `full stack`, `backend` also matches `后端`). At least one
    keyword must match. An empty `keywords` list means "send everything".
-2. **Remote** — with `remote_only = true`, on-site/hybrid roles are dropped;
+2. **Remote** — always on: on-site/hybrid roles are dropped;
    explicit-remote and unknown-arrangement roles pass.
-3. **Region** — set `regions` to the countries, cities or groupings you can
-   work from (e.g. `["Malaysia", "APAC"]`, `["Germany"]`, `["中国"]`). A job
-   passes if it hires **worldwide** or its hiring area **overlaps** yours.
+3. **Region** — the hiring area is fixed to **Greater China** (mainland,
+   Hong Kong, Macau, Taiwan) and **Southeast Asia**, plus remote-worldwide
+   jobs; the dashboard has no region setting. The rule:
+   - **Posts written in Chinese** are kept: they almost always hire in that
+     area. One that clearly names somewhere else (工作地点：美国…) goes to
+     **Review**.
+   - **English posts** are kept only when they name a place in the area or
+     say worldwide. One that doesn't say goes to **Review** (always: an old
+     "send" or "drop" choice in `config.toml` is ignored); one clearly
+     elsewhere ("US only", "Berlin", "Bhopal") is dropped. With no place
+     named, a flag emoji (🇮🇳) or a pay currency used in one country (₹ / LPA,
+     PKR, BDT, ₦) counts as the place.
+
+   You decide on everything in Review (dashboard tab or the bot's ✅/❌
+   buttons) before it's sent. To use another area, set `regions` in
+   `config.toml` (an empty list means the default area) and
+   `chinese_posts_local = false` to judge Chinese posts like English ones.
+
+   How places are matched: `regions` holds countries, cities or groupings (e.g.
+   `["Malaysia", "APAC"]`, `["Germany"]`, `["中国"]`). A job passes if it hires
+   **worldwide** or its hiring area **overlaps** yours.
    Places are compared as sets of countries, so `Germany` matches "EU only",
    "Europe", "EMEA" and "Berlin". Likewise `Malaysia` matches "APAC",
    "Southeast Asia" and "Kuala Lumpur", and `中国` matches 国内, 北京 and
@@ -643,8 +981,7 @@ these stages, in order; a posting must pass all the ones you've configured:
    EEA, Europe, EMEA, DACH, Nordics, CEE, APAC, Asia, Southeast Asia, Greater
    China, ANZ, North America, LATAM, Americas…) lives in `jobradar/places.py`.
    Anything it doesn't know, like "Bay Area North", is matched as plain text.
-   A city you type also matches jobs open to its whole country. Leave
-   `regions = []` to skip this stage.
+   A city you type also matches jobs open to its whole country.
    **Jobs that don't say where they hire** are never silently dropped. By
    default (`unknown_location = "review"`) Job Radar asks you. Once per check,
    one Telegram message lists them with a ✅ / ❌ button pair each: ✅ sends you
@@ -661,8 +998,12 @@ these stages, in order; a posting must pass all the ones you've configured:
    fintech", "customers worldwide" or 全球领先 don't count. Neither does anything
    limited to a place: "anywhere in the US", "Remote within Canada", "US only",
    "must be based in the UK", 国内远程. On-site and hybrid jobs never count.
-4. **Salary** — set `min_salary_usd` to drop jobs whose stated pay is below
-   your floor, roughly converted to annual US dollars. Job Radar reads:
+4. **Salary** — set `min_salary_usd_month` to drop jobs whose stated pay is
+   below your floor, in **US dollars a month**. Monthly pay (月薪) is compared
+   as stated, without spreading a 13th/14th month (14薪) over the year; yearly,
+   daily and hourly pay is converted to a month (a year ÷ 12, 260 working
+   days, 2,080 hours). Other currencies are roughly converted. An older
+   yearly `min_salary_usd` is read as a twelfth of it. Job Radar reads:
    - **Currencies:** $, €, £, HK$, S$, A$, C$, NT$, RM, ₱, ₹, ¥/￥, and codes
      like HKD, SGD, CNY or MYR. ¥ is yuan or yen depending on where the job is.
    - **Chinese formats:** 月薪 20-30K, ·14薪 or 16薪 (paid months per year),
@@ -674,7 +1015,7 @@ these stages, in order; a posting must pass all the ones you've configured:
    ("Salary: $8,000"), the job isn't judged on pay rather than guessed at.
    Jobs that don't state a salary pass too, unless you set
    `require_salary = true`, which only sends jobs that state one. Leave
-   `min_salary_usd = 0` and `require_salary = false` to skip this stage.
+   `min_salary_usd_month = 0` and `require_salary = false` to skip this stage.
    Exchange rates are approximate (`jobradar/salary.py`).
 
 Postings older than `max_posting_age_days` (default 15) are skipped as well.
@@ -706,7 +1047,7 @@ make it.
 
 ```
 jobradar/
-  config.py          keywords, remote_only, telegram, sources, interval
+  config.py          keywords, telegram, sources, interval
   state.py           the SQLite database (jobradar.db): sent jobs, sources, history,
                      applications, conversations and messages
   classifier.py      recall-first "is this a job posting?"

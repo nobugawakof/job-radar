@@ -7,7 +7,7 @@ from datetime import timedelta
 
 from jobradar.filters import Settings, evaluate
 from jobradar.models import Posting
-from jobradar.salary import annual_usd, parse_salary
+from jobradar.salary import annual_usd, monthly_usd, parse_salary
 from jobradar.state import utcnow
 
 # (text, approx annual USD, or None = not a salary / can't be told)
@@ -88,16 +88,26 @@ class FilterTests(unittest.TestCase):
         return evaluate(p, Settings(keywords=[], remote_only=False, **kw)).decision
 
     def test_minimum(self):
-        self.assertEqual(self.decide("Salary: HKD 40,000 per month", min_salary_usd=80_000), "reject")
-        self.assertEqual(self.decide("月薪 20-30K·14薪", min_salary_usd=50_000), "pass")
-        self.assertEqual(self.decide("€550/day contract", min_salary_usd=100_000), "pass")
+        # the floor is US dollars a month
+        self.assertEqual(self.decide("Salary: HKD 40,000 per month", min_salary_usd_month=6_000), "reject")   # ≈ $5,120
+        self.assertEqual(self.decide("Salary: HKD 40,000 per month", min_salary_usd_month=5_000), "pass")
+        self.assertEqual(self.decide("月薪 20-30K·14薪", min_salary_usd_month=4_000), "pass")                # 30K ≈ $4,200
+        self.assertEqual(self.decide("月薪 20-30K·14薪", min_salary_usd_month=4_500), "reject")              # 14薪 isn't spread
+        self.assertEqual(self.decide("€550/day contract", min_salary_usd_month=8_000), "pass")
+        self.assertEqual(self.decide("$120,000 per year", min_salary_usd_month=10_000), "pass")              # $10,000 a month
+        self.assertEqual(self.decide("$120,000 per year", min_salary_usd_month=10_001), "reject")
+
+    def test_monthly_estimate(self):
+        self.assertAlmostEqual(monthly_usd(parse_salary("$6,000/month")), 6000)
+        self.assertAlmostEqual(monthly_usd(parse_salary("$72,000 per year")), 6000)
+        self.assertIsNone(monthly_usd(parse_salary("Salary: competitive")))
 
     def test_funding_never_fails_a_minimum(self):
         self.assertEqual(self.decide("We raised a $20M Series A. Hiring a backend engineer.",
-                                     min_salary_usd=60_000), "pass")
+                                     min_salary_usd_month=5_000), "pass")
 
     def test_unconvertible_salary_isnt_guessed(self):
-        self.assertEqual(self.decide("Salary: $8,000.", min_salary_usd=60_000), "pass")
+        self.assertEqual(self.decide("Salary: $8,000.", min_salary_usd_month=9_000), "pass")
 
     def test_require_salary_means_stated(self):
         self.assertEqual(self.decide("Salary: $8,000.", require_salary=True), "pass")

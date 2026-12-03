@@ -137,7 +137,8 @@ def make_builder(config: Config, base_dir: Path, profile: dict[str, Any], *, own
     tailor: Tailor | None = None
     if config.use_ai and key:
         def ai_tailor(p: dict[str, Any], posting: str, lang: str, hint: str = "") -> dict[str, Any] | None:
-            return ai.tailor_resume(p, posting, language=lang, provider=config.ai_provider, api_key=key or "",
+            return ai.tailor_resume(p, posting, language=lang, provider=config.ai_provider, base_url=config.ai_base_url,
+                                    api_key=key or "",
                                     model=config.ai_model, max_chars=config.ai_max_chars, hint=hint)
         tailor = ai_tailor
     return ResumeBuilder(config, base_dir, profile, tailor=tailor, owner=owner)

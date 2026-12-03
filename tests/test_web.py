@@ -122,15 +122,12 @@ class ServerTests(unittest.TestCase):
         status, body = self.j("GET", "/api/state", cookie=False)
         self.assertEqual((status, body["login"]), (401, True))
 
-    def test_token_link_sets_cookie_and_redirects(self):
-        status, headers, _ = self.call("GET", f"/?t={self.server.token}", cookie=False)
-        self.assertEqual(status, 303)
-        self.assertEqual(headers["Location"], "/")
-        self.assertIn("HttpOnly", headers["Set-Cookie"])
-        self.assertIn("SameSite=Strict", headers["Set-Cookie"])
-        status, headers, _ = self.call("GET", "/?t=wrong", cookie=False)
-        self.assertEqual(status, 303)
-        self.assertNotIn("Set-Cookie", headers)                                   # a wrong link logs nobody in
+    def test_old_secret_link_logs_nobody_in(self):
+        # Launching opens the normal sign-up page; even the printed secret logs no one in
+        for t in (self.server.token, "wrong"):
+            status, headers, _ = self.call("GET", f"/?t={t}", cookie=False)
+            self.assertEqual((status, headers["Location"]), (303, "/"))
+            self.assertNotIn("Set-Cookie", headers)
 
     def test_page_is_served_with_csp(self):
         status, headers, body = self.call("GET", "/")
@@ -139,6 +136,9 @@ class ServerTests(unittest.TestCase):
         self.assertIn("frame-ancestors 'none'", headers["Content-Security-Policy"])
 
     def test_dns_rebinding_host_refused(self):
+        # (applies when started local-only with --host 127.0.0.1; on the network, the login cookie protects it)
+        self.server.local_only = True
+        self.addCleanup(setattr, self.server, "local_only", False)
         self.assertEqual(self.call("GET", "/api/state", host=f"evil.example:{self.port}")[0], 403)
 
     def test_csrf_protection(self):
@@ -159,8 +159,15 @@ class ServerTests(unittest.TestCase):
 
     # ----------------------------------------------------------------- api
     def test_save_and_validation_errors(self):
-        status, st = self.j("POST", "/api/config", {"changes": {"keywords": ["python", "后端"], "remote_only": False}})
-        self.assertEqual((status, st["config"]["keywords"], st["config"]["remote_only"]), (200, ["python", "后端"], False))
+        status, st = self.j("POST", "/api/config", {"changes": {"keywords": ["python", "后端"]}})
+        self.assertEqual((status, st["config"]["keywords"], st["config"]["remote_only"]), (200, ["python", "后端"], True))
+        # remote only is always on: the old switch's key can't be saved, and an old false in the file is ignored
+        self.assertEqual(self.j("POST", "/api/config", {"changes": {"remote_only": False}})[0], 400)
+        from jobradar.config import load
+        raw = cf.read_raw(self.cfg)
+        cf.write(self.cfg, {**raw, "remote_only": False})
+        self.assertTrue(load(self.cfg).remote_only)
+        cf.write(self.cfg, raw)
         self.assertEqual(cf.read_raw(self.cfg)["keywords"], ["python", "后端"])
         status, err = self.j("POST", "/api/config", {"changes": {"apply_daily_cap": -5}})
         self.assertEqual(status, 400)

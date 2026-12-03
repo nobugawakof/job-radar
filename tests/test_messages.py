@@ -84,7 +84,7 @@ class RecordingTests(unittest.TestCase):
     def applier(self, mode="auto"):
         cfg = Config(apply_mode=mode, apply_delay_seconds=[0, 0])
         return Applier(cfg, self.state, senders={"telegram": FakeSender("telegram")},
-                       drafter=lambda e: ApplicationDraft(85, "good", "您好，我想应聘…", "应聘", "您好"),
+                       drafter=lambda e: ApplicationDraft(95, "good", "您好，我想应聘…", "应聘", "您好"),
                        notify=self.notes.append, resume_pdf=self.resume, ai_available=True, sleep=lambda s: None)
 
     def posting(self):

@@ -1,4 +1,4 @@
-"""Accounts: sign-up and login, the administrator (kof311), roles, keeping
+"""Accounts: sign-up and login, the administrator ("admin" on /admin), roles, keeping
 users' data apart, restricting/deleting accounts, and per-user alerts and
 auto-apply."""
 
@@ -35,7 +35,8 @@ class AuthHelperTests(unittest.TestCase):
 
     def test_names(self):
         self.assertEqual(auth.check_username(" mei.chen "), "mei.chen")
-        for bad in ("kof311", "KOF311", "Admin", "ab", "has space", "-start", "x" * 40):
+        self.assertEqual(auth.check_username("kof311"), "kof311")              # an ordinary name now
+        for bad in ("admin", "ADMIN", "Administrator", "ab", "has space", "-start", "x" * 40):
             with self.assertRaises(auth.AuthError):
                 auth.check_username(bad)
         with self.assertRaises(auth.AuthError):
@@ -102,7 +103,7 @@ class SignupLoginTests(Server):
         self.assertIsNone(self.state._one("SELECT 1 FROM sessions WHERE token_hash = ?", (cookie,)))
 
     def test_reserved_and_taken_names(self):
-        for name in ("kof311", "KOF311"):
+        for name in ("admin", "Admin"):
             status, body, _ = self.call("POST", "/api/auth/signup", {"username": name, "password": "password123"})
             self.assertEqual(status, 400)
             self.assertIn("reserved", body["error"])
@@ -124,13 +125,65 @@ class SignupLoginTests(Server):
         self.assertEqual(status, 429)                         # slowed down after repeated failures
         self.assertIn("Too many attempts", body["error"])
 
-    def test_admin_password(self):
-        # kof311 has no password at first; it's set on this computer (the printed link logs it in)
-        status, body, _ = self.call("POST", "/api/auth/login", {"username": "kof311", "password": "anything1"})
-        self.assertEqual(status, 401)
+    def admin_login(self, password, confirm=None, area="admin", name="admin"):
+        body = {"username": name, "password": password, "area": area}
+        if confirm is not None:
+            body["confirm"] = confirm
+        return self.call("POST", "/api/auth/login", body)
+
+    def test_first_admin_login_sets_the_password(self):
+        # "admin" has no password yet: the first login on the administrator page chooses it
+        self.assertTrue(self.call("GET", "/api/auth/me")[1]["admin_unclaimed"])
+        status, body, headers = self.admin_login("dkw-example-1")
+        self.assertEqual((status, body["claim"]), (200, True))           # asks to type it twice
+        self.assertNotIn("Set-Cookie", headers)
+        self.assertEqual(self.admin_login("dkw-example-1", "typo")[0], 400)
+        self.assertEqual(self.admin_login("short", "short", name="ADMIN")[0], 400)   # still the password rules
+        status, body, headers = self.admin_login("dkw-example-1", "dkw-example-1")
+        self.assertEqual((status, body["claimed"], body["user"]["is_admin"]), (200, True, True))
+        self.assertIn("HttpOnly", headers["Set-Cookie"])
+        self.assertFalse(self.call("GET", "/api/auth/me")[1]["admin_unclaimed"])
+        # from now on it's a normal login: nobody can claim it again
+        self.assertEqual(self.admin_login("other-pass-2", "other-pass-2")[0], 401)
+        self.assertEqual(self.admin_login("dkw-example-1")[0], 200)
+
+    def test_two_separate_entrances(self):
+        self.admin_login("dkw-example-1", "dkw-example-1")
+        self.signup("mei")
+        # the administrator can't log in on the user page, users can't on the admin page
+        status, body, _ = self.admin_login("dkw-example-1", area="user")
+        self.assertEqual(status, 403)
+        self.assertIn("/admin", body["error"])
+        status, body, _ = self.call("POST", "/api/auth/login", {"username": "mei", "password": "password123",
+                                                                "area": "admin"})
+        self.assertEqual(status, 403)
+        status, body, _ = self.call("POST", "/api/auth/login", {"username": "nobody", "password": "password123",
+                                                                "area": "admin"})
+        self.assertEqual(status, 403)                                       # same answer: no name probing
+        self.assertEqual(self.call("POST", "/api/auth/login", {"username": "mei", "password": "password123"})[0], 200)
+        # both pages are served (one page; it picks its side from the address)
+        for path in ("/", "/admin", "/admin/"):
+            self.assertEqual(self.call("GET", path, raw=True)[0], 200, path)
+
+    def test_old_kof311_admin_becomes_admin(self):
+        import sqlite3
+
+        db = sqlite3.connect(self.state.path)
+        db.execute("UPDATE users SET username = 'kof311', password_hash = ? WHERE id = 1",
+                   (auth.hash_password("old-secret-1"),))
+        db.commit()
+        db.close()
+        from jobradar.state import State
+
+        st = State(self.state.path)
+        self.assertEqual((st.user_get(1)["username"], auth.verify_password("old-secret-1", st.user_get(1)["password_hash"])),
+                         ("admin", True))
+        st.close()
+
+    def test_admin_password_set_on_this_computer(self):
         status, body, _ = self.call("POST", "/api/auth/password", {"password": "admin-secret-1"}, cookie=self.admin)
         self.assertEqual(status, 200, body)
-        status, body, _ = self.call("POST", "/api/auth/login", {"username": "kof311", "password": "admin-secret-1"})
+        status, body, _ = self.admin_login("admin-secret-1")
         self.assertEqual((status, body["user"]["is_admin"]), (200, True))
         # changing it again needs the current one
         cookie = self.signup("mei")
@@ -199,7 +252,7 @@ class AdminTests(Server):
     def test_create_restrict_and_delete(self):
         status, body, _ = self.call("POST", "/api/users/create", {"username": "carol", "password": "password123"},
                                     cookie=self.admin)
-        self.assertEqual([u["username"] for u in body["users"]], ["kof311", "carol"])
+        self.assertEqual([u["username"] for u in body["users"]], ["admin", "carol"])
         uid = body["users"][1]["id"]
         cookie = self.call("POST", "/api/auth/login", {"username": "carol", "password": "password123"})[2]["Set-Cookie"]
         cookie = cookie.split(";")[0].split("=", 1)[1]
@@ -216,9 +269,16 @@ class AdminTests(Server):
         self.assertEqual(self.call("POST", "/api/users/delete", {"id": 1}, cookie=self.admin)[0], 400)
         # delete: the account and its data go
         status, body, _ = self.call("POST", "/api/users/delete", {"id": uid}, cookie=self.admin)
-        self.assertEqual([u["username"] for u in body["users"]], ["kof311"])
+        self.assertEqual([u["username"] for u in body["users"]], ["admin"])
         self.assertEqual(self.state.for_user(uid).get_profile(), {})
         self.assertIsNone(self.state.user_by_name("carol"))
+
+    def test_overview_counts_everyones_applications(self):
+        self.signup("ann")
+        uid = self.state.user_by_name("ann")["id"]
+        self.state.for_user(uid).finish_application("fp1", {"status": "sent", "mode": "auto", "at": utcnow().isoformat()})
+        st = self.call("GET", "/api/state", cookie=self.admin)[1]
+        self.assertEqual(st["apply"]["counts"].get("sent"), 1)
 
     def test_reset_password(self):
         self.signup("dan", "password123")
@@ -226,6 +286,74 @@ class AdminTests(Server):
         self.call("POST", "/api/users/password", {"id": uid, "password": "brandnew99"}, cookie=self.admin)
         self.assertEqual(self.call("POST", "/api/auth/login", {"username": "dan", "password": "password123"})[0], 401)
         self.assertEqual(self.call("POST", "/api/auth/login", {"username": "dan", "password": "brandnew99"})[0], 200)
+
+
+class OwnTelegramAppTests(Server):
+    def test_each_user_enters_their_own_api_id_and_hash(self):
+        cookie = self.signup("lin")
+        uid = self.state.user_by_name("lin")["id"]
+        bad = [{"api_id": "abc", "api_hash": "0" * 32}, {"api_id": "123", "api_hash": "short"}]
+        for body in bad:
+            self.assertEqual(self.call("POST", "/api/tg/app", body, cookie=cookie)[0], 400)
+        status, st, _ = self.call("POST", "/api/tg/app", {"api_id": "1234567", "api_hash": "AB" * 16}, cookie=cookie)
+        self.assertEqual(status, 200, st)
+        self.assertTrue(st["telegram"]["api_ready"])
+        self.assertNotIn("abab", json.dumps(st))                 # the hash is never sent back
+        user = self.state.user_get(uid)
+        f = acc.app_file(self.dir, user)
+        self.assertEqual(json.loads(f.read_text()), {"api_id": "1234567", "api_hash": "ab" * 16})
+        self.assertNotIn("ab" * 16, json.dumps(self.state.users()))       # not in the database
+        ucfg = acc.user_config(Config(), self.dir, user)
+        self.assertEqual((ucfg.telegram_api_id, ucfg.telegram_api_hash), ("1234567", "ab" * 16))
+        # the administrator doesn't link a Telegram account
+        self.assertEqual(self.call("POST", "/api/tg/app", {"api_id": "1", "api_hash": "ab" * 16},
+                                   cookie=self.admin)[0], 400)
+        # deleting the user removes their credentials file too
+        self.call("POST", "/api/users/delete", {"id": uid}, cookie=self.admin)
+        self.assertFalse(f.exists())
+
+
+class AdminDataMoveTests(Server):
+    def test_move_the_admins_own_data_to_a_user(self):
+        st = self.state
+        st.set_profile(PROFILE)
+        (self.dir / "resumes").mkdir()
+        (self.dir / "resumes" / "Mei_fp1.pdf").write_bytes(b"%PDF-1.4")
+        st.finish_application("fp1", {"status": "sent", "mode": "auto", "at": utcnow().isoformat(), "title": "Go dev",
+                                      "resume_file": "resumes/Mei_fp1.pdf"})
+        st.add_message(st.conversation_id("telegram", "@hr_anna"), "out", "Hello")
+        body = self.call("GET", "/api/users", cookie=self.admin)[1]
+        self.assertEqual(body["admin_personal"], {"has_profile": True, "profile_name": "Mei Chen", "applications": 1,
+                                                  "conversations": 1, "any": True})
+        # a name that's taken or reserved is refused, and nothing moves
+        self.signup("taken")
+        self.assertEqual(self.call("POST", "/api/users/adopt", {"username": "taken", "password": "password123"},
+                                   cookie=self.admin)[0], 409)
+        self.assertEqual(self.call("POST", "/api/users/adopt", {"username": "root", "password": "password123"},
+                                   cookie=self.admin)[0], 400)
+        self.assertEqual(self.call("POST", "/api/users/adopt", {"username": "mei", "password": "password123"},
+                                   cookie=self.signup("other"))[0], 403)
+        status, body, _ = self.call("POST", "/api/users/adopt", {"username": "mei", "password": "password123"},
+                                    cookie=self.admin)
+        self.assertEqual(status, 200, body)
+        self.assertFalse(body["admin_personal"]["any"])
+        uid = st.user_by_name("mei")["id"]
+        mine = st.for_user(uid)
+        self.assertEqual(mine.get_profile()["name"], "Mei Chen")
+        self.assertEqual(st.get_profile(), {})
+        self.assertEqual(len(mine.conversations()), 1)
+        app = mine.get_application("fp1")
+        self.assertEqual(app["resume_file"], f"resumes/u{uid}/Mei_fp1.pdf")
+        self.assertTrue((self.dir / app["resume_file"]).exists())
+        self.assertFalse((self.dir / "resumes" / "Mei_fp1.pdf").exists())
+        # the new account logs in on the main page and sees its data
+        cookie = self.call("POST", "/api/auth/login", {"username": "mei", "password": "password123"})[2]["Set-Cookie"]
+        cookie = cookie.split(";")[0].split("=", 1)[1]
+        apps = self.call("GET", "/api/applications", cookie=cookie)[1]["applications"]
+        self.assertEqual([a["fingerprint"] for a in apps], ["fp1"])
+        # nothing left to move
+        self.assertEqual(self.call("POST", "/api/users/adopt", {"username": "mei2", "password": "password123"},
+                                   cookie=self.admin)[0], 400)
 
 
 class FakeTransport:
@@ -295,6 +423,10 @@ class RuntimeTests(unittest.TestCase):
         def senders(config, base):
             return {"telegram": Sender(config.telegram_session_path)}
 
+        self.st.set_profile(PROFILE)
+        admin_sess = acc.session_file(acc.session_path(self.svc.config, self.svc.base_dir, self.st.user_get(1)))
+        admin_sess.parent.mkdir(parents=True, exist_ok=True)
+        admin_sess.write_text("x")
         p = Posting(title="Go dev", description="Contact @hr_anna to apply", source="tg", source_tier="A",
                     source_url="https://t.me/x/1", posted_at=utcnow(), collected_at=utcnow(),
                     content_hash="fp1", source_type="telegram")
@@ -306,7 +438,7 @@ class RuntimeTests(unittest.TestCase):
             cfg = self.svc.config.__class__(**{**self.svc.config.__dict__, "apply_keywords": ["go"]})
             self.svc.config = cfg
             report = EveryoneApplier(self.svc).run([p], utcnow())
-        # only the user who has a Telegram login and a profile applied (the admin has neither here)
+        # only the user applied: the administrator never applies, even with a Telegram login and a profile
         self.assertEqual([(Path(s).name, c, f) for s, c, f in sent], [(sess.name, "@hr_anna", "Mei_Chen_Resume.pdf")])
         self.assertEqual(self.st.for_user(self.uid).get_application("fp1")["status"], "sent")
         self.assertIsNone(self.st.get_application("fp1"))                     # nothing under the admin

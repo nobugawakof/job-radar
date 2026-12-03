@@ -96,9 +96,13 @@ COUNTRIES: dict[str, list[str]] = {
     "TH": ["Thailand", "Bangkok", "泰国", "曼谷"],
     "KH": ["Cambodia", "Phnom Penh", "柬埔寨"],
     "MM": ["Myanmar", "缅甸"],
-    "IN": ["India", "Bangalore", "Bengaluru", "Mumbai", "Delhi", "Hyderabad", "Pune", "Chennai", "印度"],
-    "PK": ["Pakistan", "Karachi", "Lahore", "巴基斯坦"],
-    "BD": ["Bangladesh", "Dhaka", "孟加拉"],
+    "IN": ["India", "Bangalore", "Bengaluru", "Mumbai", "Delhi", "New Delhi", "Hyderabad", "Pune", "Chennai",
+           "Kolkata", "Ahmedabad", "Noida", "Gurgaon", "Gurugram", "Jaipur", "Indore", "Bhopal", "Kochi",
+           "Coimbatore", "Chandigarh", "Lucknow", "Nagpur", "Visakhapatnam", "Thiruvananthapuram", "Mohali",
+           "Madhya Pradesh", "Maharashtra", "Karnataka", "Tamil Nadu", "Telangana", "Kerala", "Gujarat",
+           "Uttar Pradesh", "Rajasthan", "West Bengal", "Haryana", "Punjab, India", "印度"],
+    "PK": ["Pakistan", "Karachi", "Lahore", "Islamabad", "Rawalpindi", "Faisalabad", "Peshawar", "巴基斯坦"],
+    "BD": ["Bangladesh", "Dhaka", "Chittagong", "孟加拉"],
     "LK": ["Sri Lanka", "Colombo"],
     "NP": ["Nepal", "Kathmandu"],
     "AU": ["Australia", "Sydney", "Melbourne", "Brisbane", "Perth", "澳大利亚", "澳洲", "悉尼"],
@@ -186,6 +190,28 @@ def _index():
             re.compile(bound.format(alt(words)), re.I) if words else None,
             re.compile(alt(cjk)) if cjk else None,
             re.compile(bound.format(alt(caps)), re.I) if caps else None)
+
+
+# A flag emoji is two regional-indicator letters: 🇮🇳 → "IN".
+_FLAG = re.compile("([\U0001F1E6-\U0001F1FF])([\U0001F1E6-\U0001F1FF])")
+# Pay in a currency used in one country says where the job is.
+_CURRENCY_HINTS = ((re.compile(r"₹|\bINR\b|\bLPA\b|\blakhs?\b|\bcrores?\b", re.I), "IN"),
+                   (re.compile(r"\bPKR\b"), "PK"), (re.compile(r"\bBDT\b|৳"), "BD"),
+                   (re.compile(r"₦|\bNGN\b"), "NG"))
+
+
+def flags(text: str | None) -> set[str]:
+    """Countries whose flag emoji appears in the text."""
+    out = set()
+    for a, b in _FLAG.findall(text or ""):
+        code = chr(ord(a) - 0x1F1E6 + 65) + chr(ord(b) - 0x1F1E6 + 65)
+        out.add(code)
+    return out
+
+
+def currency_country(text: str | None) -> set[str]:
+    """A country given away by a pay currency only used there (₹, LPA, PKR…)."""
+    return {code for rx, code in _CURRENCY_HINTS if rx.search(text or "")}
 
 
 def find(text: str | None, *, any_case: bool = False) -> set[str]:

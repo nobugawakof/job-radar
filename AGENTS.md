@@ -21,18 +21,29 @@ A personal job-hunting bot. It collects job posts from Telegram channels, RSS
 feeds, HN, Reddit, Bluesky, V2EX and other sites, then filters them by keyword,
 remote, region and salary. It drops duplicates and reposts and sends each new
 match to the owner's Telegram bot chat. Optional extras:
-- **AI:** Gemini or Claude, for extraction and fit scoring.
-- **Auto-apply:** sends an application and a résumé PDF from the owner's own
-  Telegram account or by email.
+- **AI:** Gemini, Claude or any OpenAI-compatible API (DeepSeek, Qwen…), for
+  extraction, the final match check, fit scoring and résumé tailoring.
+- **Auto-apply:** sends an application and a résumé PDF from the user's own
+  Telegram account; **semi-auto** (`apply_mode = "semi"`, and Auto for users
+  without a login) hands the ready message + PDF to the user's bot chat with an
+  "Open chat" button instead.
 - **Generated résumés:** the owner fills in a Profile (name, job title, education
   required); a PDF résumé is made per application, tailored to the job by AI.
   The PDF writer is in-house (stdlib), embedding a subset TrueType font for Chinese.
 - **Conversations:** one thread per recruiter, mirrored from that Telegram account.
-- **Dashboard:** a local web page for all setup; optionally reachable from
-  the owner's other devices (home network or Tailscale), with a QR code.
-- **Accounts:** open sign-up; the administrator is `kof311` (user id 1, owns
-  all pre-account data). Users get their own profile, Telegram login, alerts
-  chat, applications and messages; settings stay admin-only.
+- **Dashboard:** a web page for all setup on port 80, listening on every
+  network (the owner uses it over the internet); Windows Firewall rule added
+  automatically when run as administrator; the addresses are printed in the
+  console only (the page has no "other devices" card).
+- **Accounts:** open sign-up on `/`; the administrator is `admin` (user id 1,
+  logs in only on `/admin`; formerly `kof311`). The admin page is settings and
+  management only: no Profile or Messages, and the admin never applies or
+  syncs conversations. Pre-account personal data under user 1 can be moved to
+  a general user from the Users page (`/api/users/adopt`). Users get their own
+  profile, Telegram login (with their own API ID/hash in
+  `sessions/user-<id>.app.json`, `accounts.app_credentials`), alerts chat,
+  applications and messages; settings stay admin-only. The admin has no
+  Telegram login: public channels are read via the t.me/s web preview.
 
 ## Hard rules
 
@@ -56,9 +67,11 @@ match to the owner's Telegram bot chat. Optional extras:
   (user 1). Never read another user's rows from a user-facing endpoint.
 - **Every dashboard route has a role** in `web/app.py` `ROLES` (public / user
   / admin, default admin). User routes act only on `self.st` / `self.ucfg`
-  (the caller's own data and settings). `kof311` can't be registered,
-  restricted or deleted; the printed `?t=` link logs in the admin only from
-  loopback. Schema changes follow
+  (the caller's own data and settings). `admin` can't be registered,
+  restricted or deleted. Nothing logs in as the admin automatically (old
+  `?t=` links just redirect to the login page); launching opens `/#signup`.
+  The data-folder token as a cookie from loopback still counts as the admin,
+  for tests and local tools only. Schema changes follow
   `.claude/skills/schema-migration`.
 - **Never send twice.**
   - Applications are committed the moment they're sent.
@@ -92,6 +105,7 @@ python3 -m jobradar.cli --config /tmp/x/jobradar-data/config.toml web --no-brows
 python3 -m jobradar.cli run                    # one check
 python3 -m pyflakes jobradar tests             # lint (pip install pyflakes)
 python3 build.py                               # standalone executable (needs pyinstaller)
+# CI (.github/workflows/build-exe.yml) builds jobradar-windows and jobradar-linux on every push
 ```
 
 The tests make no network calls. Each fake replaces a real outside service:
@@ -165,4 +179,9 @@ dashboard tests, start `web.make_server(cfg, port=0)` and send the cookie and th
   - Long unbroken text (paths, tokens, URLs) must be able to wrap. `.mono`
     has `overflow-wrap: anywhere`; the long data-folder path once made the
     Overview tab too wide on phones.
+- The owner wants the page minimal: a label and the control, no hint lines or
+  explanatory paragraphs (decisions.md, "Every tab: only what's needed").
+- Much of the page's JS builds HTML in single-quoted strings: an apostrophe in
+  new text ("recruiters' replies") breaks the whole script and the page never
+  loads. Reword, or use a template literal, and always run the browser check.
 - Edit scripts that replace exact strings should `assert s.count(old) == 1` first.

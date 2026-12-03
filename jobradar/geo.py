@@ -200,6 +200,11 @@ def region_check(location: str | None, text: str | None, regions: list[str]) -> 
             return "match"
         if codes:
             return "no_match"
+    # No place named: a flag emoji (🇮🇳) or a pay currency used in one country
+    # (₹ / LPA, PKR…) still tells where the job is.
+    hinted = places.flags(text) | places.flags(location) | places.currency_country(text)
+    if hinted:
+        return "match" if hinted & user_codes else "no_match"
     return "unknown"
 
 

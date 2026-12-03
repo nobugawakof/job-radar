@@ -45,8 +45,9 @@ exclude_keywords = [
   # "marketing", "growth", "sales", "designer", "recruiter", "community",
   # "市场推广", "用户增长", "增长", "运营", "销售", "招商", "客服", "设计师",
 ]
-remote_only = true
-regions     = []            # e.g. ["Malaysia", "APAC", "中国"]; groupings like EU/APAC work; empty = anywhere
+# Only remote jobs are searched (on-site and hybrid are always dropped).
+regions     = ["Greater China", "Southeast Asia"]   # where you can work (plus remote worldwide); empty = this default
+chinese_posts_local = true  # posts written in Chinese count as being in that area (unless they name somewhere else)
 unknown_location = "review"  # jobs that don't say where they hire: "review" (ask me) / "send" / "drop"
 run_interval_hours = 4
 auto_run = false             # dashboard only: check automatically (the dashboard's switch)
@@ -54,7 +55,7 @@ max_posting_age_days = 15    # ignore anything older than N days (0 = no limit)
 repost_window_days   = 60    # don't re-send a reworded repost of a job sent within N days (0 = off)
 
 # --- Salary filter (approximate; 0 / false = off) ------------------------
-min_salary_usd = 0          # drop postings whose pay looks below this (annual USD est.)
+min_salary_usd_month = 0    # drop postings whose pay looks below this (US dollars a month, est.)
 require_salary = false      # true = only send postings that state a salary
 
 # --- Optional: nicer messages via AI -------------------------------------
@@ -80,24 +81,22 @@ ai_provider = "gemini"              # "gemini" (free tier) or "claude" (paid)
 apply_mode     = "off"                   # "off" | "dry_run" | "auto"
 apply_channels = ["telegram", "email"]   # tried in this order
 applicant_name = ""                      # signs the message
-# Let other devices (phone on your Wi-Fi, or via Tailscale) open the dashboard.
-# People log in there; anyone who can reach it can create an account.
-# Applies when Job Radar restarts. See README → "Open the dashboard on your phone".
-web_allow_network = false
+
+# The dashboard listens on port 80 on every network (no setting needed).
 
 # Your résumé is made from your Profile (dashboard → Profile), tailored to each
 # job when AI is on. "uploaded" sends your own resume.pdf instead.
 resume_source    = "generated"           # "generated" | "uploaded"
 resume_font_path = ""                    # font for the generated PDF; empty = find one on this computer
 resume_page_size = "letter"              # "letter" | "a4" | "auto" (Letter for US/Canada jobs, else A4)
-resume_max_pages = 2                     # warn when a résumé runs longer (0 = no limit)
+resume_max_pages = 3                     # résumés aim for 2-3 pages; warn when longer (0 = no limit)
 resume_pdf_path  = "resume.pdf"          # your own PDF ("uploaded", or a fallback)
 resume_text_path = ""                    # optional plain-text résumé for the AI; else it reads the PDF
 
 # Which postings to apply to. With use_ai = true, the AI scores each posting
 # against your résumé and only applies at or above apply_min_score. With AI
 # off, apply_keywords is REQUIRED (nothing is applied to without it).
-apply_min_score        = 70              # 0-100
+apply_min_score        = 90              # 0-100; 90 is the minimum (lower values are raised to 90)
 apply_keywords         = []              # e.g. ["python", "backend", "后端"]
 apply_exclude_keywords = []              # e.g. ["senior", "lead", "on-site"]
 

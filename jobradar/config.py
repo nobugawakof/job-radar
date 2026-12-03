@@ -16,6 +16,15 @@ from pathlib import Path
 from typing import Any
 
 
+# Applications go only to near-perfect matches (owner's request): a lower
+# apply_min_score in config.toml is raised to this.
+MIN_FIT_SCORE = 90
+
+# The owner's hiring area (owner's request): Greater China = mainland China,
+# Hong Kong, Macau and Taiwan; Southeast Asia = the ASEAN countries.
+DEFAULT_REGIONS = ("Greater China", "Southeast Asia")
+
+
 @dataclass(frozen=True)
 class Config:
     # Sites to search, as simple URL lists (en = English, cn = Chinese). Both are
@@ -29,16 +38,24 @@ class Config:
     # Role categories to always drop, even if they match a keyword (e.g.
     # marketing/sales/growth/design when you only want engineering roles).
     exclude_keywords: list[str] = field(default_factory=list)
-    remote_only: bool = True
-    # Salary filter (approximate). min_salary_usd drops postings whose parsed pay
-    # is below this (rough annual-USD estimate); require_salary drops postings
-    # with no stated salary at all. 0 / false = off.
-    min_salary_usd: int = 0
+    remote_only: bool = True             # always on for the owner (set in code only; config.toml can't turn it off)
+    # Salary filter (approximate). min_salary_usd_month drops postings whose
+    # parsed pay is below this many US dollars a month (monthly pay as stated;
+    # yearly/daily/hourly pay is converted to a month); require_salary drops
+    # postings with no stated salary at all. 0 / false = off.
+    min_salary_usd_month: int = 0
     require_salary: bool = False
-    # Regions of interest (countries/cities/blocs, as you'd type them). Empty
-    # means no region filter. A posting passes if it's remote-worldwide OR its
-    # location names one of these, e.g. ["Hong Kong", "Malaysia", "Worldwide"].
-    regions: list[str] = field(default_factory=list)
+    # Where you can work (countries/cities/blocs, as you'd type them). A posting
+    # passes if it's remote-worldwide OR its location overlaps one of these.
+    # Not on the dashboard: the owner's area is fixed to Greater China and
+    # Southeast Asia (an empty list in config.toml also means that).
+    regions: list[str] = field(default_factory=lambda: list(DEFAULT_REGIONS))
+    # Posts written in Chinese are taken to hire in that area unless they say
+    # otherwise; one that clearly names somewhere else goes to Review.
+    chinese_posts_local: bool = True
+    # A job must say how to apply (a contact, an email, a link, a messenger ID,
+    # or a job-board page); others are dropped before Review, AI and alerts.
+    require_contact: bool = True
     # With regions set, jobs that don't say where they hire (SRS FR-20/21):
     # "review" = ask you first (Telegram buttons / dashboard), "send" = send
     # them marked "location not stated", "drop" = drop them.
@@ -53,11 +70,17 @@ class Config:
     # sent is enriched into cleaner fields + responsibilities/requirements.
     # Provider is "claude" (paid) or "gemini" (Google, has a free tier).
     use_ai: bool = False
-    ai_provider: str = "claude"          # "claude" or "gemini"
+    # With AI on, every job about to be sent is also checked against your
+    # search (keywords, never-send words, remote, regions, salary floor) and
+    # this description, and dropped when it doesn't really match.
+    ai_match_description: str = ""
+    ai_provider: str = "claude"          # "claude", "gemini" or "openai" (any OpenAI-compatible API: DeepSeek, Qwen…)
     ai_model: str = "claude-opus-5-5"    # Claude: "claude-haiku-5-5" is cheaper; Gemini: "gemini-2.5-flash"
     ai_max_chars: int = 6000             # cap post text sent to the API
     anthropic_api_key: str | None = None
     gemini_api_key: str | None = None    # free key from https://aistudio.google.com/apikey
+    openai_api_key: str | None = None    # key for the OpenAI-compatible provider (e.g. DeepSeek)
+    ai_base_url: str = ""                # its address; empty = https://api.deepseek.com
 
     # Source credentials — configured here (in the file), no env vars needed.
     # Only fill in the ones for sources you actually use.
@@ -74,17 +97,16 @@ class Config:
     # applied to. Required when AI is off (otherwise nothing is applied to).
     apply_keywords: list[str] = field(default_factory=list)
     apply_exclude_keywords: list[str] = field(default_factory=list)
-    apply_min_score: int = 70                   # AI fit score (0-100) needed to apply
+    apply_min_score: int = 90                   # AI fit score (0-100) needed to apply; never below MIN_FIT_SCORE
     apply_daily_cap: int = 10                   # max applications per rolling 24h
     apply_delay_seconds: list[float] = field(default_factory=lambda: [45.0, 120.0])  # random gap between sends
     apply_contact_cooldown_days: int = 30       # never message the same person twice within this
     apply_max_age_days: int = 7                 # don't apply to postings older than this
     applicant_name: str = ""
-    web_allow_network: bool = False             # dashboard reachable from other devices (applies on restart)
     resume_source: str = "generated"            # "generated" (from your profile, tailored per job) | "uploaded"
     resume_font_path: str = ""                  # font for the generated PDF; empty = find one on this computer
     resume_page_size: str = "letter"            # "letter" | "a4" | "auto" (Letter for US/Canada jobs, else A4)
-    resume_max_pages: int = 2                   # warn when a résumé runs longer (0 = no limit)
+    resume_max_pages: int = 3                   # résumés aim for 2-3 pages; warn when longer (0 = no limit)
     resume_pdf_path: str = "resume.pdf"         # your own PDF (resume_source = "uploaded", or as a fallback)
     resume_text_path: str = ""                  # optional plain-text résumé for the AI (else the PDF is sent to it)
     # Language of application messages: "zh" (Chinese, default), "en", or
@@ -106,6 +128,14 @@ class Config:
     telegram_api_hash: str | None = None
     telegram_phone: str | None = None           # e.g. "+60123456789" (only used by `telegram-login`)
     telegram_session_path: str = "jobradar-user.session"
+    # Job-alert emails read over IMAP (read-only). For Gmail: imap.gmail.com and an App Password.
+    imap_host: str | None = None
+    imap_port: int = 993
+    imap_user: str | None = None
+    imap_password: str | None = None
+    imap_folder: str = "INBOX"
+    imap_days: int = 3                          # how far back to look at the first check
+
     # Email (SMTP). For Gmail use smtp.gmail.com:587 and an App Password.
     smtp_host: str | None = None
     smtp_port: int = 587
@@ -166,8 +196,22 @@ def load(path: str | os.PathLike[str] | None = None) -> Config:
 
     kwargs = {k: v for k, v in data.items() if k in _KNOWN}
     # Older configs had a yes/no switch for jobs with no stated location.
-    if "unknown_location" not in data and isinstance(data.get("send_unknown_location"), bool):
-        kwargs["unknown_location"] = "send" if data["send_unknown_location"] else "drop"
+    # Jobs that don't say where they hire always wait in Review (owner's rule);
+    # a "send"/"drop" saved by the old dropdown or switch is ignored.
+    kwargs.pop("unknown_location", None)
+    # Older configs had a yearly salary floor; the floor is monthly now.
+    if "min_salary_usd_month" not in data and isinstance(data.get("min_salary_usd"), (int, float)) \
+            and data["min_salary_usd"] > 0:
+        kwargs["min_salary_usd_month"] = int(round(data["min_salary_usd"] / 12))
+    if isinstance(kwargs.get("apply_min_score"), (int, float)):
+        kwargs["apply_min_score"] = max(int(kwargs["apply_min_score"]), MIN_FIT_SCORE)
+    # Only remote jobs are wanted (owner's request): an old `remote_only = false`
+    # saved by the dashboard's former switch is ignored.
+    kwargs.pop("remote_only", None)
+    # The dashboard no longer edits regions; an empty list saved by an older
+    # version means "no preference", which is now the fixed default area.
+    if "regions" in kwargs and not kwargs["regions"]:
+        kwargs.pop("regions")
     cfg = Config(**kwargs)
 
     # Secrets from the environment win and are never persisted here.
@@ -184,6 +228,8 @@ def load(path: str | os.PathLike[str] | None = None) -> Config:
         "telegram_api_id": os.environ.get("JOBRADAR_TELEGRAM_API_ID"),
         "telegram_api_hash": os.environ.get("JOBRADAR_TELEGRAM_API_HASH"),
         "smtp_password": os.environ.get("JOBRADAR_SMTP_PASSWORD"),
+        "imap_password": os.environ.get("JOBRADAR_IMAP_PASSWORD"),
+        "openai_api_key": os.environ.get("JOBRADAR_OPENAI_API_KEY"),
     }
     for field_name, env_value in overrides.items():
         value = env_value or data.get(field_name)
@@ -225,4 +271,11 @@ def build_sources(cfg: Config, path: str | os.PathLike[str] | None) -> list[dict
             continue
         explicit.append(block)
     combined = resolved + explicit
-    return combined if combined else [dict(s) for s in DEFAULT_SOURCES]
+    out = combined if combined else [dict(s) for s in DEFAULT_SOURCES]
+    # Always-on extras (they don't count as "your sites", so the defaults still apply).
+    if cfg.imap_host and cfg.imap_user:
+        out.append({"name": "email-alerts", "type": "imap", "tier": "A"})
+    if cfg.telegram_bot_token:
+        # jobs forwarded to the bot; the sender chose them, so the classifier trusts them
+        out.append({"name": "forwarded", "type": "forwarded", "tier": "A", "classifier_prior": 1.0})
+    return out

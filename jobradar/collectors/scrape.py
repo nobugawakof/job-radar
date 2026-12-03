@@ -39,6 +39,26 @@ def _text_of(html_fragment: str) -> str:
     return _WS_RE.sub(" ", _TAG_RE.sub(" ", html_fragment)).strip()
 
 
+def robots_parser(http: HttpClient, url: str) -> urllib.robotparser.RobotFileParser | None:
+    """The site's robots.txt rules, or None when it has none we can read."""
+    parts = urllib.parse.urlparse(url)
+    rp = urllib.robotparser.RobotFileParser()
+    try:
+        _, body = http.get(f"{parts.scheme}://{parts.netloc}/robots.txt", accept="text/plain")
+    except CollectorError:
+        return None      # no robots.txt reachable → allowed, but stay polite
+    rp.parse(body.decode("utf-8", "replace").splitlines())
+    return rp
+
+
+def robots_allows(http: HttpClient, url: str, user_agent: str,
+                  rp: urllib.robotparser.RobotFileParser | None | bool = False) -> bool:
+    """May we fetch ``url``? Pass an already-read ``rp`` to avoid refetching."""
+    if rp is False:
+        rp = robots_parser(http, url)
+    return True if rp is None else rp.can_fetch(user_agent, url)
+
+
 @register("scrape")
 class ScrapeCollector(Collector):
     type = "scrape"
@@ -54,16 +74,7 @@ class ScrapeCollector(Collector):
         self.block_pattern = config.get("block_pattern", r"<article[^>]*>(.*?)</article>")
 
     def _robots_allows(self, ctx: FetchContext) -> bool:
-        parts = urllib.parse.urlparse(self.url)
-        robots_url = f"{parts.scheme}://{parts.netloc}/robots.txt"
-        rp = urllib.robotparser.RobotFileParser()
-        try:
-            status, body = self.http.get(robots_url, accept="text/plain")
-            rp.parse(body.decode("utf-8", "replace").splitlines())
-        except CollectorError:
-            # No robots.txt reachable → default to allowed, but stay polite.
-            return True
-        return rp.can_fetch(ctx.user_agent, self.url)
+        return robots_allows(self.http, self.url, ctx.user_agent)
 
     def fetch(self, ctx: FetchContext) -> Iterator[RawItem]:
         if not self._robots_allows(ctx):

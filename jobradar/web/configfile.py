@@ -28,7 +28,7 @@ from ..config import Config
 
 SECRET_KEYS = (
     "telegram_bot_token", "anthropic_api_key", "gemini_api_key", "reddit_client_secret",
-    "x_bearer_token", "telegram_api_hash", "smtp_password",
+    "x_bearer_token", "telegram_api_hash", "smtp_password", "imap_password", "openai_api_key",
 )
 
 ENV_FOR = {
@@ -37,6 +37,7 @@ ENV_FOR = {
     "reddit_client_id": "JOBRADAR_REDDIT_CLIENT_ID", "reddit_client_secret": "JOBRADAR_REDDIT_CLIENT_SECRET",
     "x_bearer_token": "JOBRADAR_X_BEARER_TOKEN", "telegram_api_id": "JOBRADAR_TELEGRAM_API_ID",
     "telegram_api_hash": "JOBRADAR_TELEGRAM_API_HASH", "smtp_password": "JOBRADAR_SMTP_PASSWORD",
+    "imap_password": "JOBRADAR_IMAP_PASSWORD", "openai_api_key": "JOBRADAR_OPENAI_API_KEY",
 }
 
 SECTIONS: list[tuple[str, list[str]]] = [
@@ -44,11 +45,12 @@ SECTIONS: list[tuple[str, list[str]]] = [
      ["telegram_bot_token", "telegram_chat_id"]),
     ("Sites to search", ["en", "cn"]),
     ("What you want",
-     ["keywords", "exclude_keywords", "remote_only", "regions", "unknown_location", "review_expiry_days", "min_salary_usd",
+     ["keywords", "exclude_keywords", "regions", "unknown_location", "chinese_posts_local", "review_expiry_days", "min_salary_usd_month",
       "require_salary", "max_posting_age_days", "repost_window_days"]),
     ("Schedule", ["auto_run", "run_interval_hours", "max_messages_per_run"]),
-    ("Dashboard", ["web_allow_network"]),
-    ("AI (optional)", ["use_ai", "ai_provider", "ai_model", "gemini_api_key", "anthropic_api_key"]),
+    ("AI (optional)", ["use_ai", "ai_provider", "ai_model", "gemini_api_key", "anthropic_api_key",
+                       "openai_api_key", "ai_base_url",
+                       "ai_match_description"]),
     ("Auto-apply (optional)",
      ["apply_mode", "apply_channels", "applicant_name", "resume_source", "resume_page_size", "resume_max_pages",
       "resume_font_path",
@@ -61,6 +63,8 @@ SECTIONS: list[tuple[str, list[str]]] = [
      ["telegram_api_id", "telegram_api_hash", "telegram_phone", "telegram_session_path"]),
     ("Email (auto-apply)",
      ["smtp_host", "smtp_port", "smtp_ssl", "smtp_user", "smtp_password", "smtp_from"]),
+    ("Job-alert emails (read-only)",
+     ["imap_host", "imap_port", "imap_user", "imap_password", "imap_folder", "imap_days"]),
     ("API tokens for optional sources",
      ["reddit_client_id", "reddit_client_secret", "x_bearer_token"]),
 ]
@@ -69,8 +73,8 @@ _FIELDS = {f.name: f for f in dataclasses.fields(Config)}
 _CHOICES = {
     "resume_source": ("generated", "uploaded"),
     "resume_page_size": ("letter", "a4", "auto"),
-    "apply_mode": ("off", "dry_run", "auto"),
-    "ai_provider": ("gemini", "claude"),
+    "apply_mode": ("off", "dry_run", "semi", "auto"),
+    "ai_provider": ("gemini", "claude", "openai"),
     "unknown_location": ("review", "send", "drop"),
     "message_language": ("zh", "en", "auto"),
 }
@@ -94,13 +98,21 @@ def mask(value: str) -> str:
 
 
 # --------------------------------------------------------------- validation
+# Settings the owner fixed; the dashboard can't change them.
+FIXED = {"remote_only": "Only remote jobs are searched; that can't be changed.",
+         "unknown_location": "Jobs that don't say where they hire always wait in Review.",
+         "apply_min_score": "The fit score needed is fixed at 90 or more."}
+
+
 def coerce(key: str, value: Any) -> Any:
     """Validate one dashboard value against the Config field it targets.
     Returns the value to store, or None to remove the key."""
     if key not in _FIELDS:
         raise ConfigError(f"unknown setting {key!r}")
+    if key in FIXED:
+        raise ConfigError(FIXED[key])
     kind = str(_FIELDS[key].type).replace(" ", "")
-    label = key.replace("_", " ")
+    label = _LABELS.get(key) or key.replace("_", " ").capitalize()
     if value is None or (isinstance(value, str) and not value.strip() and "None" in kind):
         return None
     try:
@@ -148,10 +160,22 @@ def coerce(key: str, value: Any) -> Any:
     raise ConfigError(f"{label} can't be edited here")
 
 
+# Names as the dashboard shows them, for error messages (others: the key in words).
+_LABELS = {
+    "min_salary_usd_month": "Minimum salary (USD per month)", "max_posting_age_days": "Ignore jobs older than",
+    "repost_window_days": "Treat reposts as duplicates for", "max_messages_per_run": "Most jobs sent per check",
+    "apply_daily_cap": "Applications per day", "apply_contact_cooldown_days": "Never message the same person again for",
+    "apply_max_age_days": "Don't apply to jobs older than", "apply_min_score": "Minimum fit score",
+    "resume_max_pages": "Page limit", "run_interval_hours": "Check every", "review_expiry_days": "Review expiry",
+}
+
+
 def apply_changes(raw: dict[str, Any], changes: dict[str, Any]) -> dict[str, Any]:
     out = dict(raw)
     if "unknown_location" in changes:
         out.pop("send_unknown_location", None)  # replaced by unknown_location
+    if "min_salary_usd_month" in changes:
+        out.pop("min_salary_usd", None)         # the old yearly floor, replaced by a monthly one
     for key, value in changes.items():
         v = coerce(key, value)
         if v is None:

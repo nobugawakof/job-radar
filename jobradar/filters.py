@@ -35,7 +35,8 @@ class Settings:
     keywords: list[str]
     remote_only: bool
     regions: list[str] = field(default_factory=list)
-    min_salary_usd: int = 0
+    min_salary_usd_month: int = 0
+    chinese_local: bool = False     # posts written in Chinese are taken to be in your regions
     require_salary: bool = False
     exclude_keywords: list[str] = field(default_factory=list)
     # A job that doesn't say where it hires can't be judged by region (FR-20:
@@ -44,7 +45,7 @@ class Settings:
     unknown_location: str = "review"   # review / send / drop
 
 
-from .salary import annual_usd  # noqa: E402,F401  (kept importable from here)
+from .salary import annual_usd, monthly_usd  # noqa: E402,F401  (annual_usd kept importable from here)
 
 
 @dataclass
@@ -123,11 +124,27 @@ def region_stage(posting: Posting, settings: Settings) -> str:
     if not settings.regions or posting.is_worldwide:
         return "pass"
     verdict = geo.region_check(posting.location, posting.description, settings.regions)
+    if settings.chinese_local and is_chinese(f"{posting.title}\n{posting.description}"):
+        # A Chinese post hires in China / Southeast Asia almost always: keep it
+        # unless it clearly names somewhere else, and then let the owner decide.
+        return "pass" if verdict in ("match", "unknown") else "unknown"
     if verdict == "unknown" and posting.is_remote in ("onsite", "hybrid"):
         # An on-site job is somewhere specific; if we can't recognise where,
         # it's far more likely outside your regions than in them.
         return "reject"
     return {"match": "pass", "unknown": "unknown"}.get(verdict, "reject")
+
+
+_HAN = re.compile(r"[\u3400-\u4dbf\u4e00-\u9fff]")
+_LATIN_WORD = re.compile(r"[A-Za-z]{2,}")
+
+
+def is_chinese(text: str) -> bool:
+    """Is the post written in Chinese (not an English post with a Chinese
+    name or two)? Looks at the first 2,000 characters."""
+    head = (text or "")[:2000]
+    han = len(_HAN.findall(head))
+    return han >= 10 and han >= len(_LATIN_WORD.findall(head))
 
 
 def salary_stage(posting: Posting, settings: Settings) -> bool:
@@ -136,14 +153,14 @@ def salary_stage(posting: Posting, settings: Settings) -> bool:
     Postings with no parseable salary pass (we can't judge) unless
     ``require_salary`` is on, in which case they're rejected.
     """
-    if not settings.min_salary_usd and not settings.require_salary:
+    if not settings.min_salary_usd_month and not settings.require_salary:
         return True
     if settings.require_salary and not (posting.salary.raw or posting.salary.max or posting.salary.min):
         return False  # "only jobs that state a salary"
-    est = annual_usd(posting.salary)
-    if est is None or not settings.min_salary_usd:
+    est = monthly_usd(posting.salary)
+    if est is None or not settings.min_salary_usd_month:
         return True  # stated but can't be converted (e.g. period unknown): don't guess
-    return est >= settings.min_salary_usd
+    return est >= settings.min_salary_usd_month
 
 
 def exclude_stage(posting: Posting, settings: Settings) -> list[str]:

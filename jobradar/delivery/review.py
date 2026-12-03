@@ -17,8 +17,9 @@ MAX_PER_MESSAGE = 10
 def prompt(items: list[tuple[int, dict[str, Any]]], total_pending: int) -> tuple[str, dict[str, Any]]:
     """(HTML text, inline keyboard) for up to MAX_PER_MESSAGE (id, posting) items."""
     shown = items[:MAX_PER_MESSAGE]
-    lines = [f"🗂 <b>{len(items)} job{'s' if len(items) != 1 else ''} don't say where they hire.</b>",
-             "Can you work from where you are? ✅ sends you the job, ❌ skips it.", ""]
+    lines = [f"🗂 <b>{len(items)} job{'s' if len(items) != 1 else ''} need your check: "
+             "unclear whether they hire in China / Southeast Asia.</b>",
+             "✅ sends you the job, ❌ skips it.", ""]
     rows = []
     for n, (item_id, p) in enumerate(shown, 1):
         title = _esc((p.get("title") or "(untitled)")[:120])

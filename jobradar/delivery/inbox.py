@@ -78,6 +78,11 @@ class BotInbox:
         returned text is sent back to that chat."""
         self._start_handler = handler
 
+    def on_private(self, handler: Callable[[dict[str, Any], dict[str, Any]], "str | None"]) -> None:
+        """Handle any other message sent to the bot in a private chat (a job the
+        owner or a user forwarded); the handler's answer is sent back."""
+        self._private_handler = handler
+
     def on_button(self, prefix: str, handler: Handler) -> None:
         """Handle presses of inline buttons whose callback data starts with ``prefix``."""
         self._handlers[prefix] = handler
@@ -110,14 +115,18 @@ class BotInbox:
         msg = upd.get("message") or {}
         text = (msg.get("text") or "").strip()
         handler = getattr(self, "_start_handler", None)
-        if handler and text.startswith("/start") and (msg.get("chat") or {}).get("type") == "private":
+        private = (msg.get("chat") or {}).get("type") == "private"
+        reply = None
+        if handler and text.startswith("/start") and private:
             code = text.split(maxsplit=1)[1].strip() if " " in text else ""
             reply = handler(msg["chat"], code)
-            if reply:
-                try:
-                    self.call("sendMessage", {"chat_id": msg["chat"]["id"], "text": reply}, timeout=10)
-                except InboxError:
-                    pass
+        elif private and msg and not text.startswith("/") and getattr(self, "_private_handler", None):
+            reply = self._private_handler(msg["chat"], msg)
+        if reply:
+            try:
+                self.call("sendMessage", {"chat_id": msg["chat"]["id"], "text": reply}, timeout=10)
+            except InboxError:
+                pass
         post = upd.get("channel_post")
         if post:
             chat = post.get("chat") or {}
@@ -187,6 +196,7 @@ def inbox_for(token: str, state) -> BotInbox:
             if key in _INBOXES:
                 box._handlers = _INBOXES[key]._handlers
                 box._start_handler = getattr(_INBOXES[key], "_start_handler", None)
+                box._private_handler = getattr(_INBOXES[key], "_private_handler", None)
                 _INBOXES[key].stop()
             _INBOXES[key] = box
         return box

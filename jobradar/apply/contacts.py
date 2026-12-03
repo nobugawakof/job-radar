@@ -100,6 +100,46 @@ def extract_email(text: str) -> str | None:
     return good[0]
 
 
+# Posts on these sites are social/forum posts: the post itself isn't an
+# application form, so it must give a contact. Pages elsewhere (job boards,
+# links from job-alert emails) are where you apply.
+_SOCIAL_HOSTS = ("t.me", "telegram.me", "twitter.com", "x.com", "reddit.com", "bsky.app", "v2ex.com", "ptt.cc",
+                 "douban.com", "tieba.baidu.com", "eleduck.com", "news.ycombinator.com", "ruby-china.org",
+                 "proginn.com", "codemart.com", "weibo.com", "xiaohongshu.com")
+_ANY_URL_RE = re.compile(r"https?://[^\s<>()\"'，。、）]+", re.I)
+_ANY_HANDLE_RE = re.compile(r"(?<![A-Za-z0-9_.])@([A-Za-z][A-Za-z0-9_]{3,31})")
+_POST_LINK_RE = re.compile(r"(?:t|telegram)\.me/(?:s/)?[A-Za-z0-9_]+/\d+|/status(?:es)?/\d+", re.I)
+# A messenger ID: 微信/WeChat/VX/QQ/WhatsApp/Skype/Discord/Line + an ID or number.
+_IM_RE = re.compile(r"(?:微信号?|wechat|weixin|vx|v信|wx|qq号?|whatsapp|skype|discord|line\s?id)\s*[:：号]?\s*"
+                    r"[A-Za-z0-9_\-+]{5,}", re.I)
+
+
+def _host(url: str | None) -> str:
+    m = re.match(r"https?://(?:www\.)?([^/:?#]+)", url or "", re.I)
+    return (m.group(1) if m else "").lower()
+
+
+def has_way_to_apply(text: str, *, source_url: str | None = None, apply_url: str | None = None) -> bool:
+    """Does the job say how to apply? A contact (Telegram @name or t.me link, an
+    email, a messenger ID), a link to apply, or a job-board page (where the
+    apply button is). Personal posts and "DM me" without a contact don't count."""
+    text = text or ""
+    if extract_email(text) or _IM_RE.search(text):
+        return True
+    own = _source_channel(source_url)
+    if any(_ok_handle(m.group(1), own) for m in _ANY_HANDLE_RE.finditer(text)):
+        return True
+    if any(not m.group(2) and _ok_handle(m.group(1), own) for m in _TME_RE.finditer(text)):   # t.me/name
+        return True
+    src = (source_url or "").rstrip("/").lower()
+    for url in [apply_url or ""] + _ANY_URL_RE.findall(text):
+        u = url.rstrip(".,;:!?)").rstrip("/").lower()
+        if u and u != src and not _POST_LINK_RE.search(u):
+            return True
+    host = _host(source_url)
+    return bool(host) and not any(host == h or host.endswith("." + h) for h in _SOCIAL_HOSTS)
+
+
 def extract(text: str, *, source_type: str = "", source_url: str | None = None,
             extra: str | None = None) -> ApplyContacts:
     """Find the Telegram handle and email a posting asks applicants to use.

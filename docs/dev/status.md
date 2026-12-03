@@ -18,20 +18,48 @@ come from the audit the owner works through one item at a time; keep them.
   Chinese font; preview, import from an old résumé, `jobradar resume`.
 - Résumé layout copied from the owner's sample; title/verb guards, skill-gap
   report, page limit and paper size, newest-first order (ideas from career-ops).
-- Dashboard on other devices: switch, addresses + QR codes, Tailscale guide.
-- Accounts: sign-up/login, kof311 administrator, Users page (create, restrict,
+- Dashboard on other devices: port 80 on every network, addresses printed at launch, Tailscale guide
+  (the on-page addresses/QR card was removed at the owner's request).
+- Bot tab renamed "Scrape bot settings"; automatic checks moved there from Overview.
+- Backup & restore moved from Overview to its own Backup tab (admin only).
+- Linux executable built in CI (jobradar-linux) with install.sh + systemd service; README for Ubuntu.
+- X (Twitter): Bearer token field, search and account links as sources, only new posts read.
+- Third AI provider: OpenAI-compatible (DeepSeek by default, Qwen etc. by address).
+- Ways in for login-walled platforms: forward a job to the bot; job-alert emails (IMAP, read-only);
+  Douban groups and Tieba forums (list-page reader).
+- Semi-auto mode: the application (message + résumé) goes to the user's bot chat with an "Open chat"
+  button; Auto falls back to it for users without a Telegram login.
+- New sources: PTT boards (Atom), 电鸭 Eleduck, 程序员客栈 Proginn, 码市 Codemart (list page → posts).
+- Auto-apply tab removed; its mode switch is on the AI tab. Applications tab is users-only.
+- Telegram on the user side: each user's own API ID/hash on My Telegram; public channels read through the
+  t.me/s web preview (no admin login); the admin page has no Telegram card.
+- Remote jobs only, always (the switch is gone). Every tab cut to its inputs and results. Auto-apply tab: Mode + Telegram access (2-3 pages, Letter, Chinese fixed). Fit bar 90+, scored on the
+  untailored profile before any résumé is made.
+- Hiring area fixed to Greater China + Southeast Asia (Chinese posts kept, unclear English posts to
+  Review); Regions and the unknown-location choice removed from the dashboard.
+- Settings save themselves (no "unsaved changes" bar); the Profile form keeps its Save button.
+- Job search "Where to search": paste links (Telegram channels, job pages, feeds), each described with
+  its status; replaces the site checkboxes.
+- AI final check: with AI on, each job about to be sent must match the search (and the optional
+  "Describe the jobs you want"); salary floor in USD per month; 24-hour times in the dashboard.
+- Accounts: sign-up/login on `/`, administrator "admin" on its own page `/admin`, Users page (create, restrict,
   delete, new password), per-user profile/Telegram/alerts/auto-apply/messages.
+- Admin page is settings and management only; the admin doesn't apply; "Move to this account" hands the
+  admin's pre-account data to a general user.
 
 ## Open
 
 ### Needs real accounts (can't be tested in the cloud sandbox)
 | # | Item |
 |---|---|
-| V1 | Telegram bot: sending jobs, "Find my chat", review buttons |
-| V2 | Telegram account: login, applying, reading channels, **conversation sync and replies** |
-| V3 | Gemini and Claude calls, including Chinese drafts, **résumé tailoring and résumé import** |
+| V1 | Telegram bot: sending jobs, "Find my chat", review buttons, **semi-auto hand-over (URL button + sendDocument PDF)** |
+| V2 | Telegram account: login (each user's own API ID/hash), applying, **conversation sync and replies**; **reading public channels through the t.me/s web preview** |
+| V3 | Gemini, Claude and **OpenAI-compatible (DeepSeek/Qwen; JSON mode, real answers)** calls, including Chinese drafts, **résumé tailoring and résumé import**, and **the final match check (how strict it is on real posts)** |
 | V4 | SMTP email |
-| V5 | Live sites (HN, WeWorkRemotely, Reddit, V2EX, Ruby China, Bluesky; Bluesky search may need a login) |
+| V13 | The CI-built Linux program and install.sh on a real Ubuntu 22.04/24.04 server (systemd, port 80 via AmbientCapabilities, ufw) |
+| V12 | X API with a real paid Bearer token (search queries in Chinese, start_time, plan limits) |
+| V11 | Forwarding jobs to the real bot; job-alert emails from a real mailbox (Gmail app password, real LinkedIn/JobsDB alert layouts) |
+| V5 | Live sites (HN, WeWorkRemotely, Reddit, V2EX, Ruby China, Bluesky; Bluesky search may need a login), **PTT Atom feeds, and the list-page reader on 电鸭 / 程序员客栈 / 码市 / Douban groups / Tieba (never reached from the sandbox; built from sample pages)** |
 | V6 | The Windows .exe on real Windows, **including finding Microsoft YaHei/SimHei for the résumé PDF** |
 | V10 | Several real users at once: each Telegram login, /start chat linking, alerts fan-out, and auto-apply per user |
 | V9 | Opening the dashboard from a real phone on home Wi-Fi and through Tailscale (and the Windows firewall prompt) |

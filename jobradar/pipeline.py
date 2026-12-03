@@ -27,6 +27,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Any, Callable
 
 from . import dedup, extraction
+from .apply.contacts import has_way_to_apply
 from .classifier import classify
 from .collectors.base import CollectorError, FetchContext, HttpClient, SourceBlocked
 from .collectors.registry import build_collector
@@ -52,6 +53,7 @@ class RunSummary:
     rejected_region: int = 0
     rejected_salary: int = 0
     rejected_excluded: int = 0
+    rejected_no_contact: int = 0
     rejected_ai: int = 0
     duplicates_merged: int = 0
     already_sent_skipped: int = 0
@@ -88,9 +90,11 @@ class RunSummary:
             "already_sent": self.already_sent_skipped, "reposts": self.reposts_skipped,
             "held_back": self.held_back, "delivered": self.delivered, "ai_vetoed": self.rejected_ai,
             "review": self.queued_review,
-            "rejected": {"keyword": self.rejected_keyword, "excluded": self.rejected_excluded,
+            "rejected": {"no contact": self.rejected_no_contact, "keyword": self.rejected_keyword,
+                         "excluded": self.rejected_excluded,
                          "remote": self.rejected_remote, "region": self.rejected_region,
-                         "salary": self.rejected_salary, "old": self.skipped_old},
+                         "salary": self.rejected_salary, "old": self.skipped_old,
+                         "by AI": self.rejected_ai},
             "sources": per, "alerts": [redact(a) for a in self.alerts],
             "apply": asdict(self.apply) if self.apply is not None else None,
         }
@@ -139,10 +143,11 @@ class Pipeline:
         # Classify → extract → filter.
         kept: list[Posting] = []
         settings = Settings(keywords=self.config.keywords, remote_only=self.config.remote_only,
-                            regions=self.config.regions, min_salary_usd=self.config.min_salary_usd,
+                            regions=self.config.regions, min_salary_usd_month=self.config.min_salary_usd_month,
                             require_salary=self.config.require_salary,
                             exclude_keywords=self.config.exclude_keywords,
-                            unknown_location=self.config.unknown_location)
+                            unknown_location=self.config.unknown_location,
+                            chinese_local=self.config.chinese_posts_local)
         max_age = self.config.max_posting_age_days
         age_cutoff = now - timedelta(days=max_age) if max_age and max_age > 0 else None
         for sdef, item in raw_items:
@@ -155,6 +160,11 @@ class Pipeline:
                 continue
             if posting is None:
                 ps["not_job"] = ps.get("not_job", 0) + 1  # classifier said "not a posting"
+                continue
+            if self.config.require_contact and not has_way_to_apply(
+                    posting.description, source_url=posting.source_url, apply_url=posting.apply_url):
+                summary.rejected_no_contact += 1     # nothing to apply with: not worth reviewing or an AI call
+                ps["rej_no_contact"] = ps.get("rej_no_contact", 0) + 1
                 continue
             # Skip postings older than the configured age limit (dated ones only;
             # undated posts can't be aged out and are kept).
@@ -213,9 +223,14 @@ class Pipeline:
         fresh.sort(key=lambda p: p.posted_at)
         # Optional AI enrichment — only for the postings we're about to send, so
         # the API is called at most once per delivered posting. As well as
-        # cleaning fields, the AI vetoes anything that isn't an employer hiring
-        # (job-seekers, "for hire" freelancers, ads) that the rules let through.
+        # cleaning fields, the AI is the final check: it vetoes anything that
+        # isn't an employer hiring (job-seekers, "for hire" freelancers, ads) and
+        # anything that doesn't really match the search (a keyword mentioned
+        # in passing, a role in another field) that the rules let through.
         if self.config.use_ai and self._ai_key():
+            from . import ai
+
+            ai.last_error = ""
             surviving: list[Posting] = []
             for p in fresh:
                 if self._enrich(p):
@@ -224,6 +239,9 @@ class Pipeline:
                     summary.rejected_ai += 1
                     self._remember_sent(p)  # don't re-check next run
             fresh = surviving
+            if ai.last_error:
+                self._alert(summary, "AI check unavailable this run, so only the filters decided: "
+                                     + ai.explain(ai.last_error))
         summary.sent = fresh
         summary.messages = [self._message(p) for p in fresh]
 
@@ -276,7 +294,8 @@ class Pipeline:
         # Make credentials from the config file available to collectors that
         # need them (Reddit, X). A source block can still override per source.
         for key in ("reddit_client_id", "reddit_client_secret", "x_bearer_token",
-                    "telegram_bot_token", "telegram_api_id", "telegram_api_hash", "telegram_session_path"):
+                    "telegram_bot_token", "telegram_api_id", "telegram_api_hash", "telegram_session_path",
+                    "imap_host", "imap_port", "imap_user", "imap_password", "imap_folder", "imap_days"):
             cfg.setdefault(key, getattr(self.config, key, None))
         ctx = FetchContext(since=since, now=now, user_agent=self.config.user_agent,
                            request_interval_s=interval, config=cfg,
@@ -423,6 +442,12 @@ class Pipeline:
         from .delivery import review as review_fmt
         from .models import posting_to_dict
 
+        if self.config.require_contact:   # jobs queued before this rule, with no way to apply
+            for item in self.state.review_pending(1000):
+                p = (self.state.review_get(item["id"]) or {}).get("posting") or {}
+                if not has_way_to_apply(p.get("description") or "", source_url=p.get("source_url"),
+                                        apply_url=p.get("apply_url")):
+                    self.state.review_resolve(item["id"], "rejected", "no contact")
         for fp in self.state.review_expire(self.config.review_expiry_days):
             self.state.mark_sent(fp)  # never queued again
         new: list[tuple[int, dict[str, Any]]] = []
@@ -532,25 +557,52 @@ class Pipeline:
     # --------------------------------------------------------------- format
     def _ai_key(self) -> str | None:
         """The API key for the configured AI provider (or None if unset)."""
-        if (self.config.ai_provider or "claude").lower() == "gemini":
-            return self.config.gemini_api_key
-        return self.config.anthropic_api_key
+        from . import ai
+
+        return ai.key_for(self.config)
+
+    def _search_criteria(self) -> str:
+        """The owner's search as plain text, for the AI's final check."""
+        c = self.config
+        lines = []
+        if (c.ai_match_description or "").strip():
+            lines.append("In their words: " + c.ai_match_description.strip()[:1000])
+        if c.keywords:
+            lines.append("Roles or fields they want (the job should mainly be one of these): "
+                         + ", ".join(c.keywords))
+        if c.exclude_keywords:
+            lines.append("Never send jobs that are about: " + ", ".join(c.exclude_keywords))
+        if c.remote_only:
+            lines.append("Remote jobs only (not on-site, not hybrid).")
+        if c.regions:
+            lines.append("They can only work in: " + ", ".join(c.regions)
+                         + " (worldwide remote is fine; posts written in Chinese are assumed to be there).")
+        if c.min_salary_usd_month:
+            lines.append(f"Minimum pay: about {c.min_salary_usd_month} US dollars a month "
+                         "(only judge this when the post states pay).")
+        return "\n".join("- " + x for x in lines)
 
     def _enrich(self, p: Posting) -> bool:
         """Enrich a posting with the configured AI provider. Returns False to
-        VETO the posting (the AI judged it not an employer job posting), True to
-        keep it. On any AI failure the posting is kept unchanged (True)."""
+        VETO the posting (the AI judged it not an employer job posting, or not
+        a match for the search), True to keep it. On any AI failure the posting
+        is kept unchanged (True)."""
         from . import ai
 
         result = ai.enrich(
-            p.description, provider=self.config.ai_provider,
+            p.description, provider=self.config.ai_provider, base_url=self.config.ai_base_url,
             api_key=self._ai_key() or "", model=self.config.ai_model,
-            max_chars=self.config.ai_max_chars,
+            max_chars=self.config.ai_max_chars, criteria=self._search_criteria(),
         )
         if result is None:
             return True  # AI unavailable — keep the rule-based result
         if not result.is_hiring:
+            log.info("AI check: dropped \"%s\" (%s): not an employer hiring", p.title[:80], p.source)
             return False  # AI says this isn't an employer hiring — drop it
+        if not result.matches_search:
+            log.info("AI check: dropped \"%s\" (%s): %s", p.title[:80], p.source,
+                     result.mismatch_reason or "not a match for your search")
+            return False
         if result.title:
             p.title = result.title
         if result.location:

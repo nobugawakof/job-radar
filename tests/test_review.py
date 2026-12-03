@@ -1,6 +1,5 @@
 """S1: the review queue for jobs that don't say where they hire (SRS FR-20..26)."""
 
-import json
 import tempfile
 import unittest
 from datetime import timedelta
@@ -76,7 +75,7 @@ class QueueTests(ReviewTestCase):
         prompts = [m for m in self.t.sent if m[1]]
         self.assertEqual(len(prompts), 1)                            # one batched message (FR-26)
         text, markup = prompts[0]
-        self.assertIn("2 jobs don't say where they hire", text)
+        self.assertIn("2 jobs need your check", text)
         self.assertEqual(len(markup["inline_keyboard"]), 2)
         s2 = svc.run()
         self.assertEqual((s2.delivered, s2.queued_review), (0, 0))   # not queued or asked again
@@ -155,14 +154,14 @@ class SuggestionTests(ReviewTestCase):
 
 
 class LegacyConfigTests(unittest.TestCase):
-    def test_old_switch_is_carried_over(self):
+    def test_unclear_location_always_goes_to_review(self):
+        # the owner's rule: old switches or dropdown values saved in config.toml are ignored
         with tempfile.TemporaryDirectory() as d:
-            for old, new in ((False, "drop"), (True, "send")):
-                p = Path(d) / "config.toml"
-                p.write_text(f"send_unknown_location = {json.dumps(old)}\n", "utf-8")
-                self.assertEqual(load(p).unknown_location, new)
-            p.write_text('unknown_location = "review"\nsend_unknown_location = false\n', "utf-8")
-            self.assertEqual(load(p).unknown_location, "review")
+            p = Path(d) / "config.toml"
+            for text in ("send_unknown_location = true\n", "send_unknown_location = false\n",
+                         'unknown_location = "send"\n', 'unknown_location = "drop"\n'):
+                p.write_text(text, "utf-8")
+                self.assertEqual(load(p).unknown_location, "review", text)
 
 
 if __name__ == "__main__":

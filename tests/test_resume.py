@@ -465,7 +465,7 @@ class EngineTests(unittest.TestCase):
     def applier(self, mode="auto", builder=None, resume_pdf=None):
         cfg = Config(apply_mode=mode, apply_delay_seconds=[0, 0], message_language="en")
         return Applier(cfg, self.state, senders={"telegram": self.sender},
-                       drafter=lambda e: ApplicationDraft(85, "good", "Hello", "Application", "Hello"),
+                       drafter=lambda e: ApplicationDraft(95, "good", "Hello", "Application", "Hello"),
                        notify=self.notes.append, resume_pdf=resume_pdf, resume_builder=builder,
                        ai_available=True, sleep=lambda s: None)
 

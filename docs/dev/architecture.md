@@ -35,7 +35,7 @@ Service.run (service.py)  ── takes the cross-process run lock (one check at 
 | `backup.py` | One-zip backup and restore (SQLite online backup API). Replaced files go to `before-restore-<time>/` |
 | `tgclient.py` | `LoopThread` (private asyncio loop, hard timeouts), `make_client`, `ACCOUNT_LOCK` |
 | `redact.py` | Strips secrets from text, for logs and the dashboard |
-| `collectors/` | One class per source type. `registry.py` maps a type name to its class. `telegram.py` reads public channels via the account, otherwise the bot inbox |
+| `collectors/` | One class per source type. `registry.py` maps a type name to its class. `telegram.py` reads public channels via an old server login if one exists, else the public web preview (t.me/s, `_PreviewParser`), else the bot inbox. `listing.py` reads a list page and follows post links (Tier B; 电鸭, 程序员客栈, 码市); `scrape.robots_parser` / `robots_allows` are shared. `forwarded.py` reads jobs forwarded to the bot (bot posts on `_forwarded`); `imap.py` reads job-alert emails (read-only) |
 | `delivery/inbox.py` | The only reader of the bot's `getUpdates`. Confirms updates and persists the offset (B5) |
 | `delivery/review.py` | The batched ✅/❌ review prompt in Telegram |
 | `apply/contacts.py` | Finds the explicit application contact (Telegram handle or email) |
@@ -49,16 +49,15 @@ Service.run (service.py)  ── takes the cross-process run lock (one check at 
 | `resume/render.py` | Letter layout copied from the owner's sample résumé; `ResumeError` when no usable font |
 | `resume/skillgap.py` | Skills a post names (fixed vocabulary, zh + en) → existing / supported / gap, coverage %, the AI hint |
 | `resume/builder.py` | `ResumeBuilder.build(posting, key)` → `resumes/<key>/<Name>_简历.pdf`; `make_builder` |
-| `auth.py` | Password hashing, session tokens, name rules (kof311 reserved), login throttling |
+| `auth.py` | Password hashing, session tokens, name rules (admin reserved), login throttling |
 | `accounts.py` | Per-account runtime: session file, bot chat, résumé folder, the settings a user's applications see |
 | `apply/language.py` | `resolve(setting, text)` → zh/en; `PHRASES` + `t()` for notices; `ui()` |
 | `ai.py` | Gemini and Claude over raw HTTPS (stdlib). `draft_application(..., language=)` for fit score + message |
 | `web/app.py` | `http.server` dashboard: JSON API under `/api/*`, runner thread, `build_state()` |
 | `web/configfile.py` | Validates and writes `config.toml` atomically. `SECTIONS`, `_CHOICES`, `SECRET_KEYS` |
-| `web/netinfo.py` | This computer's network addresses (home network / Tailscale) for the "other devices" card |
-| `web/qr.py` | QR code encoder (stdlib) → SVG, for opening the dashboard on a phone |
+| `web/netinfo.py` | This computer's network addresses (home network / Tailscale), printed at launch |
 | `web/tglogin.py` | Phone → code → 2FA login for the user's Telegram account, plus check and logout |
-| `web/index.html` | The whole UI (vanilla JS). Tabs: overview, telegram, search, ai, apply, messages, review, history, activity |
+| `web/index.html` | The whole UI (vanilla JS). Tabs: overview, telegram (shown as "Scrape bot settings": bot + automatic checks), search, ai, apply, profile, mytg, messages, review, history, users, backup, activity |
 
 ## Database (`jobradar.db`, schema v7)
 
@@ -78,12 +77,14 @@ Service.run (service.py)  ── takes the cross-process run lock (one check at 
 | `review_queue` | Jobs with an unclear region waiting for ✅/❌ |
 | `conversations` | One per representative: `(channel, contact)` unique, display_name, peer_id, last_message_at, unread |
 | `profile` | One row per user: the profile JSON the résumé is built from |
-| `users` | Accounts: username (unique, any case), password hash, role (admin = kof311, id 1), status (active / disabled), bot_chat_id, link_code |
+| `users` | Accounts: username (unique, any case), password hash, role (admin = "admin", id 1), status (active / disabled), bot_chat_id, link_code |
 | `sessions` | Logged-in browsers: sha256 of the cookie token, user, expiry |
 
 Per-user tables carry `user_id` (1 = the administrator): applications,
 apply_queue, contacts, apply_paused, conversations (and their messages),
-profile. `State.for_user(uid)` reads and writes one user's rows.
+profile. `State.for_user(uid)` reads and writes one user's rows. The
+administrator only manages, so user 1's rows are leftovers from before
+accounts; `State.move_personal_data(1, uid)` hands them to a general user.
 | `messages` | Each message: direction `out` or `in`, text, subject, attachment, external_id (Telegram message id or email Message-ID, unique per conversation), job_fingerprint, job_title |
 
 Some files are deliberately **not** in the database:
@@ -98,9 +99,11 @@ request.
 ## Dashboard security
 
 The dashboard is protected in these ways:
-- It listens on localhost only and checks the Host header.
-- The printed link `?t=<token>` sets an HttpOnly cookie (`jobradar_session`).
-  The token lives in `jobradar-web.token`.
+- Everyone logs in with an account: users on `/`, the admin ("admin") only on
+  `/admin` (the login API takes `area`); the session lives
+  in an HttpOnly cookie (`jobradar_session`), stored only as a hash. It
+  listens on every network on port 80; with `--host 127.0.0.1` it's local-only
+  and also checks the Host header.
 - Requests that change anything need the `X-Requested-With: jobradar` header
   and a matching Origin.
 - A strict CSP applies: no inline handlers and no external scripts.
