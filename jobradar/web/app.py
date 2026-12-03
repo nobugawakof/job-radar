@@ -23,6 +23,7 @@ import http.server
 import json
 import logging
 import os
+import sys
 import secrets
 import threading
 import time
@@ -1372,8 +1373,12 @@ def main(config_path: str, *, host: str | None = None, port: int | None = None,
     print("  Administrator page:   " + url + "admin", flush=True)
     print("  Keep this window open — closing it stops Job Radar.\n", flush=True)
     if server.ctrl.network.get("wanted_port") == DEFAULT_PORT and port_ != DEFAULT_PORT:
-        print(f"  Port 80 is taken by another program (IIS, if installed), so the dashboard is on port {port_}.\n"
-              "  To use port 80, stop or move IIS's site on port 80, then restart Job Radar.\n", flush=True)
+        if sys.platform.startswith("win"):
+            print(f"  Port 80 is taken by another program (IIS, if installed), so the dashboard is on port {port_}.\n"
+                  "  To use port 80, stop or move IIS's site on port 80, then restart Job Radar.\n", flush=True)
+        else:
+            print(f"  Port 80 needs extra rights on Linux (or another program has it), so the dashboard is on port {port_}.\n"
+                  "  To use port 80, see README > Running on Ubuntu (setcap), then restart Job Radar.\n", flush=True)
     if not server.local_only:
         from .firewall import ensure_open
         from .netinfo import addresses

@@ -255,6 +255,91 @@ python3 -m jobradar.cli backup                       # writes jobradar-backup-<d
 python3 -m jobradar.cli restore jobradar-backup-20261126-0930.zip
 ```
 
+## Running on Ubuntu (or another Linux server)
+
+Job Radar is plain Python, so it runs on Ubuntu as it does on Windows.
+
+**1. Python 3.11 or newer.** Ubuntu 24.04 has 3.12. Ubuntu 22.04 ships 3.10,
+so install 3.11 there and use `python3.11` instead of `python3` below.
+
+```bash
+sudo apt update
+sudo apt install -y git python3 python3-venv fonts-wqy-zenhei
+# Ubuntu 22.04 only:
+sudo apt install -y python3.11 python3.11-venv
+```
+
+`fonts-wqy-zenhei` is the Chinese font embedded in résumé PDFs (Noto CJK
+can't be used: its fonts are CFF-based).
+
+**2. The program and its own Python environment.**
+
+```bash
+sudo mkdir -p /opt/job-radar && sudo chown $USER /opt/job-radar
+git clone https://github.com/nobugawakof/job-radar.git /opt/job-radar
+cd /opt/job-radar
+python3 -m venv .venv
+.venv/bin/pip install telethon        # only needed for users' Telegram logins
+```
+
+Moving from Windows? Copy the whole `jobradar-data` folder to
+`/opt/job-radar/jobradar-data` (or use **Backup → Download / Restore**).
+
+**3. Port 80.** Linux lets only root use ports below 1024. Either allow
+this Python to use them once:
+
+```bash
+sudo setcap 'cap_net_bind_service=+ep' "$(readlink -f /opt/job-radar/.venv/bin/python)"
+```
+
+or do nothing, and Job Radar uses port 8080 (it says so in its log). Open
+the port in the firewall, and on a cloud server in its security group too:
+
+```bash
+sudo ufw allow 80/tcp      # or 8080/tcp
+```
+
+**4. Try it.**
+
+```bash
+cd /opt/job-radar
+.venv/bin/python -m jobradar.cli --config /opt/job-radar/jobradar-data/config.toml web --no-browser
+```
+
+Open `http://<server address>/admin` and set the administrator password.
+
+**5. Keep it running** (starts at boot, restarts after a crash) with a
+systemd service. Create `/etc/systemd/system/jobradar.service`:
+
+```ini
+[Unit]
+Description=Job Radar
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=YOUR_USER
+WorkingDirectory=/opt/job-radar
+ExecStart=/opt/job-radar/.venv/bin/python -m jobradar.cli --config /opt/job-radar/jobradar-data/config.toml web --no-browser
+Restart=on-failure
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target
+```
+
+Then:
+
+```bash
+sudo systemctl daemon-reload
+sudo systemctl enable --now jobradar
+journalctl -u jobradar -f        # the log (what the Windows window shows)
+```
+
+After updating the code (`git pull`), run `sudo systemctl restart jobradar`.
+If you used `setcap`, run it again whenever the system's Python is
+upgraded.
+
 ## Quick start — command line
 
 Requires Python 3.11+. Nothing to install.
