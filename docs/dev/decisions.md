@@ -93,6 +93,9 @@ undo it by accident.
   capabilities make the process non-dumpable). The service uses systemd
   `AmbientCapabilities=CAP_NET_BIND_SERVICE` instead (tested with capsh as
   `nobody`). setcap is still fine for a source install's Python.
+- `install.sh [PORT]`: the port goes into the unit's ExecStart (`--port`);
+  without an argument an update reuses the port of the existing unit, else 80
+  (the owner's port 80 was taken on their Ubuntu server).
 - Frozen on Linux: no browser is opened without DISPLAY/WAYLAND_DISPLAY
   (`_has_screen`; Python would start a text browser in the console), and the
   "Press Enter to close" pause only happens on a terminal (not under systemd).
