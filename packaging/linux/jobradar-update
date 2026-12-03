@@ -1,0 +1,40 @@
+#!/usr/bin/env bash
+# Update Job Radar to the newest build:   sudo jobradar-update
+#
+# Downloads the "latest" GitHub release of the Linux build and runs its
+# install.sh, which keeps your data, settings and port. Does nothing when the
+# newest build is already installed (use --force to reinstall anyway).
+set -euo pipefail
+
+REPO=${JOBRADAR_REPO:-nobugawakof/job-radar}
+URL=${JOBRADAR_UPDATE_URL:-https://github.com/$REPO/releases/download/latest/jobradar-linux-x86_64.tar.gz}
+STAMP=/opt/job-radar/.build
+
+if [ "$(id -u)" -ne 0 ]; then
+  echo "Run it with sudo:  sudo jobradar-update"
+  exit 1
+fi
+
+TMP=$(mktemp -d)
+trap 'rm -rf "$TMP"' EXIT
+
+echo "Downloading the newest build..."
+if ! curl -fsSL "$URL" -o "$TMP/jobradar.tar.gz"; then
+  echo "Couldn't download $URL"
+  echo "(Is there a \"latest\" release on GitHub? It's published after a successful build of the main branch.)"
+  exit 1
+fi
+tar -xzf "$TMP/jobradar.tar.gz" -C "$TMP"
+
+NEW=$(cat "$TMP/jobradar/BUILD" 2>/dev/null || echo "unknown")
+OLD=$(cat "$STAMP" 2>/dev/null || echo "none")
+if [ "$NEW" = "$OLD" ] && [ "${1:-}" != "--force" ]; then
+  echo "Already up to date ($NEW)."
+  exit 0
+fi
+
+echo "Installed: $OLD"
+echo "Newest:    $NEW"
+"$TMP/jobradar/install.sh"
+echo
+echo "Updated to $NEW."

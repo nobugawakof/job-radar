@@ -22,6 +22,7 @@ from __future__ import annotations
 import http.server
 import json
 import logging
+import io
 import os
 import sys
 import secrets
@@ -1195,6 +1196,15 @@ class Handler(http.server.BaseHTTPRequestHandler):
     # ------------------------------------------------------------ methods
     def do_GET(self) -> None:  # noqa: N802
         self._dispatch("GET")
+
+    def do_HEAD(self) -> None:  # noqa: N802
+        """Like GET, without the body (for `curl -I` and uptime monitors)."""
+        real, self.wfile = self.wfile, io.BytesIO()
+        try:
+            self._dispatch("GET")
+        finally:
+            out, self.wfile = self.wfile.getvalue(), real
+            real.write(out.split(b"\r\n\r\n", 1)[0] + b"\r\n\r\n")
 
     def do_POST(self) -> None:  # noqa: N802
         self._dispatch("POST")
